@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1e3a34">
+<title>Heirdex — Estate Inventory</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  :root{
+    --ink:#26211a;
+    --ink-soft:#6b6357;
+    --ink-faint:#9a9184;
+    --paper:#f4efe4;
+    --card:#fffdf7;
+    --line:#e4dcca;
+    --green:#1c3428;
+    --green-deep:#12211a;
+    --green-soft:#2d5140;
+    --green-tint:#e7ece2;
+    --gold:#b6893f;
+    --gold-bright:#d4a95c;
+    --gold-pale:#e9dcbb;
+    --gold-soft:#f3e9d2;
+    --red:#963224;
+    --red-tint:#f7e7e2;
+    --radius:16px;
+    --shadow:0 1px 2px rgba(28,36,28,.06), 0 10px 30px rgba(28,36,28,.08);
+    --shadow-lift:0 4px 10px rgba(28,36,28,.12), 0 18px 44px rgba(28,36,28,.14);
+    --serif:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    font-family:var(--sans);color:var(--ink);
+    background:radial-gradient(130% 50% at 50% 0%, #faf6ec 0%, var(--paper) 65%) fixed;
+    min-height:100vh;overscroll-behavior-y:none;
+  }
+  button{font-family:inherit;cursor:pointer}
+  input,select,textarea{font-family:inherit;font-size:16px}
+  input:focus,select:focus,textarea:focus{
+    outline:none;border-color:var(--gold)!important;
+    box-shadow:0 0 0 3px rgba(182,137,63,.16);
+  }
+  #app{max-width:680px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;position:relative}
+
+  /* ---------- Header ---------- */
+  header.appbar{
+    background:linear-gradient(160deg,#28503c 0%,var(--green) 48%,var(--green-deep) 100%);
+    color:#f6f1e4;padding:15px 18px 13px;
+    padding-top:calc(15px + env(safe-area-inset-top));
+    position:sticky;top:0;z-index:30;
+    border-bottom:1px solid rgba(212,169,92,.5);
+    box-shadow:0 6px 18px rgba(18,32,25,.22);
+  }
+  .appbar .brand{display:flex;align-items:center;gap:11px}
+  .appbar .mark{
+    width:31px;height:31px;border-radius:8px;flex:0 0 31px;
+    background:linear-gradient(150deg,#2d5140,#152a20);
+    border:1px solid rgba(212,169,92,.65);
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--serif);font-size:18px;color:var(--gold-bright);font-weight:600;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 2px 6px rgba(0,0,0,.25);
+  }
+  .appbar h1{font-family:var(--serif);font-size:23px;font-weight:600;letter-spacing:.6px;
+    text-shadow:0 1px 2px rgba(0,0,0,.3)}
+  .appbar .tagline{font-size:9.5px;color:#c0a869;letter-spacing:2.2px;font-weight:600;padding-top:3px}
+
+  /* ---------- Views ---------- */
+  main{flex:1;padding:16px 16px 110px}
+  .view{display:none}
+  .view.active{display:block}
+  h2.viewtitle{
+    font-family:var(--serif);font-size:20px;margin:4px 0 16px;color:var(--green);
+    padding-bottom:9px;position:relative;letter-spacing:.3px;
+  }
+  h2.viewtitle::after{
+    content:"";position:absolute;left:0;bottom:0;width:44px;height:2.5px;
+    border-radius:2px;background:linear-gradient(90deg,var(--gold),var(--gold-pale));
+  }
+
+  /* ---------- Dashboard strip ---------- */
+  .dash{
+    display:flex;gap:0;margin-bottom:16px;background:var(--card);
+    border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);overflow:hidden;
+    background-image:linear-gradient(180deg,rgba(212,169,92,.06),transparent 40%);
+  }
+  .dash .cell{flex:1;padding:13px 6px 11px;text-align:center;position:relative}
+  .dash .cell + .cell::before{
+    content:"";position:absolute;left:0;top:20%;bottom:20%;width:1px;
+    background:linear-gradient(180deg,transparent,var(--gold-pale) 30%,var(--gold-pale) 70%,transparent);
+  }
+  .dash .cell b{display:block;font-size:21px;font-family:var(--serif);color:var(--green);
+    font-variant-numeric:tabular-nums;letter-spacing:.3px}
+  .dash .cell span{font-size:9.5px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:1.5px;font-weight:600}
+
+  /* ---------- Search & filters ---------- */
+  .searchrow{display:flex;gap:8px;margin-bottom:10px}
+  .searchrow input{
+    flex:1;border:1px solid var(--line);border-radius:12px;padding:11px 14px;background:var(--card);
+    box-shadow:inset 0 1px 3px rgba(28,36,28,.05);
+  }
+  .searchrow select{
+    border:1px solid var(--line);border-radius:12px;padding:11px 8px;background:var(--card);max-width:130px;
+    color:var(--ink-soft);
+  }
+  .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{
+    flex:0 0 auto;border:1px solid var(--line);background:var(--card);border-radius:999px;
+    padding:6px 14px;font-size:13px;color:var(--ink-soft);white-space:nowrap;
+    transition:background .15s,color .15s,border-color .15s;
+  }
+  .chip.on{
+    background:linear-gradient(160deg,var(--green-soft),var(--green));
+    border-color:rgba(212,169,92,.6);color:var(--gold-bright);font-weight:600;
+    box-shadow:0 2px 8px rgba(18,32,25,.22);
+  }
+
+  /* ---------- Item cards ---------- */
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  @media(min-width:520px){.grid{grid-template-columns:repeat(3,1fr)}}
+  .itemcard{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    overflow:hidden;box-shadow:var(--shadow);text-align:left;padding:0;display:flex;flex-direction:column;
+    transition:transform .16s ease, box-shadow .16s ease;
+  }
+  .itemcard:active{transform:scale(.975)}
+  @media(hover:hover){.itemcard:hover{transform:translateY(-2px);box-shadow:var(--shadow-lift)}}
+  .itemcard .thumb{
+    aspect-ratio:4/3;background:linear-gradient(155deg,#eee8d8 0%,#e0d8c2 100%);
+    display:flex;align-items:center;justify-content:center;
+    position:relative;overflow:hidden;
+  }
+  .itemcard .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .itemcard .thumb .noimg{width:36px;height:36px;color:#ab9f7f;opacity:.6}
+  .flagbadge{
+    position:absolute;top:7px;left:7px;color:#fff;font-size:9.5px;font-weight:700;
+    background:linear-gradient(160deg,#b04432,var(--red));
+    padding:3.5px 9px;border-radius:999px;letter-spacing:.6px;
+    box-shadow:0 2px 6px rgba(90,20,10,.4), inset 0 1px 0 rgba(255,255,255,.2);
+  }
+  .itemcard .meta{padding:10px 12px 12px}
+  .itemcard .name{font-weight:600;font-size:14px;line-height:1.28;margin-bottom:4px;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .itemcard .val{font-family:var(--serif);font-size:16px;color:var(--green);
+    font-variant-numeric:tabular-nums;letter-spacing:.2px}
+  .heirtag{
+    display:inline-block;margin-top:7px;font-size:11px;padding:2.5px 10px;border-radius:999px;
+    background:var(--gold-soft);color:#8a6420;font-weight:600;border:1px solid var(--gold-pale);
+  }
+
+  .empty{
+    text-align:center;padding:48px 24px;color:var(--ink-soft);
+  }
+  .empty .big{margin-bottom:14px;color:#b3a687}
+  .empty .big svg{width:58px;height:58px}
+  .empty h3{font-family:var(--serif);color:var(--green);margin-bottom:8px;font-size:18px}
+  .empty p{font-size:14px;line-height:1.5;max-width:320px;margin:0 auto}
+
+  /* ---------- Heir cards ---------- */
+  .heircard{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+    padding:14px;margin-bottom:12px;display:flex;align-items:center;gap:13px;width:100%;text-align:left;
+  }
+  .avatar{
+    width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    color:#fff;font-weight:700;font-size:17px;flex:0 0 44px;font-family:var(--serif);
+    box-shadow:0 0 0 2px var(--card), 0 0 0 3.5px var(--gold-pale), 0 2px 6px rgba(28,36,28,.18);
+    text-shadow:0 1px 2px rgba(0,0,0,.25);
+  }
+  .heircard .hinfo{flex:1;min-width:0}
+  .heircard .hname{font-weight:600;font-size:15px}
+  .heircard .hrel{font-size:12.5px;color:var(--ink-soft)}
+  .heircard .hstats{text-align:right}
+  .heircard .hstats b{font-family:var(--serif);color:var(--green);font-size:15px;display:block}
+  .heircard .hstats span{font-size:11.5px;color:var(--ink-soft)}
+
+  /* ---------- Reports & settings ---------- */
+  .panel{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:16px;margin-bottom:14px;
+  }
+  .panel h3{font-family:var(--serif);color:var(--green);font-size:16px;margin-bottom:6px}
+  .panel p.hint{font-size:13px;color:var(--ink-soft);line-height:1.5;margin-bottom:12px}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    background:linear-gradient(165deg,var(--green-soft),var(--green) 55%,var(--green-deep));
+    color:#f4efe2;border:none;border-radius:12px;
+    padding:12px 16px;font-size:14.5px;font-weight:600;width:100%;letter-spacing:.2px;
+    box-shadow:0 2px 8px rgba(18,32,25,.25), inset 0 1px 0 rgba(255,255,255,.1);
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:active{transform:translateY(1px);box-shadow:0 1px 3px rgba(18,32,25,.25)}
+  .btn.secondary{background:var(--card);color:var(--green);border:1.5px solid #b8c4b3;box-shadow:var(--shadow)}
+  .btn.danger{background:var(--card);color:var(--red);border:1.5px solid #d8a89e;box-shadow:none}
+  .btn.small{width:auto;padding:8px 14px;font-size:13.5px}
+  .btn+.btn{margin-top:10px}
+  .field{margin-bottom:13px}
+  .field label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-soft);margin-bottom:5px;
+    text-transform:uppercase;letter-spacing:.4px}
+  .field input,.field select,.field textarea{
+    width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;color:var(--ink);
+  }
+  .field textarea{min-height:74px;resize:vertical;line-height:1.45}
+  .fieldrow{display:flex;gap:10px}
+  .fieldrow .field{flex:1}
+
+  /* ---------- Bottom nav ---------- */
+  nav.tabbar{
+    position:fixed;bottom:0;left:0;right:0;z-index:40;
+    background:rgba(252,250,243,.93);backdrop-filter:blur(14px);
+    border-top:1px solid var(--line);
+    box-shadow:0 -6px 20px rgba(28,36,28,.06);
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  nav.tabbar .inner{max-width:680px;margin:0 auto;display:flex}
+  nav.tabbar button{
+    flex:1;background:none;border:none;padding:10px 0 9px;color:var(--ink-faint);
+    display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:600;
+    letter-spacing:.3px;position:relative;transition:color .15s;
+  }
+  nav.tabbar button .ic{width:22px;height:22px;line-height:1}
+  nav.tabbar button .ic svg{width:22px;height:22px;display:block}
+  nav.tabbar button.on{color:var(--green)}
+  nav.tabbar button.on::after{
+    content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);
+    width:26px;height:3px;border-radius:0 0 3px 3px;background:var(--gold);
+  }
+
+  .fab{
+    position:fixed;right:18px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:41;
+    width:58px;height:58px;border-radius:50%;color:#fff;
+    background:linear-gradient(150deg,var(--gold-bright) 0%,var(--gold) 55%,#8f6a2c 100%);
+    border:1px solid rgba(255,255,255,.28);
+    font-size:30px;line-height:1;
+    box-shadow:0 6px 18px rgba(122,88,32,.45), inset 0 1px 0 rgba(255,255,255,.35);
+    display:flex;align-items:center;justify-content:center;
+    transition:transform .12s ease;
+    text-shadow:0 1px 2px rgba(90,60,10,.35);
+  }
+  .fab:active{transform:scale(.93)}
+  @media(min-width:720px){.fab{right:calc(50% - 340px + 18px)}}
+
+  /* ---------- Modal sheets ---------- */
+  .modal{
+    position:fixed;inset:0;z-index:60;display:none;
+  }
+  .modal.open{display:block}
+  .modal .scrim{position:absolute;inset:0;background:rgba(16,26,20,.52);backdrop-filter:blur(3px);z-index:1}
+  .modal .sheet{
+    position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow-y:auto;z-index:2;
+    background:var(--paper);border-radius:24px 24px 0 0;
+    border-top:1px solid rgba(212,169,92,.45);
+    box-shadow:0 -12px 44px rgba(18,32,25,.35);
+    padding:8px 18px calc(24px + env(safe-area-inset-bottom));
+    max-width:680px;margin:0 auto;
+    animation:up .22s ease;
+  }
+  @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+  .sheet .grab{width:42px;height:4px;border-radius:4px;background:var(--line);margin:6px auto 12px}
+  .sheet h3.sheettitle{font-family:var(--serif);color:var(--green);font-size:19px;margin-bottom:14px}
+  .sheetactions{display:flex;gap:10px;margin-top:16px}
+  .sheetactions .btn{margin-top:0}
+
+  /* photo picker */
+  .photorow{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:4px}
+  .photorow .ph{
+    width:76px;height:76px;border-radius:10px;overflow:hidden;position:relative;
+    border:1px solid var(--line);background:#fff;
+  }
+  .photorow .ph img{width:100%;height:100%;object-fit:cover}
+  .photorow .ph .rm{
+    position:absolute;top:2px;right:2px;width:21px;height:21px;border-radius:50%;
+    background:rgba(20,30,26,.72);color:#fff;border:none;font-size:12px;line-height:1;padding:0;
+  }
+  .addph{
+    width:76px;height:76px;border-radius:10px;border:1.5px dashed var(--gold);
+    background:var(--gold-soft);color:#7c5a22;font-size:24px;
+  }
+
+  .togglerow{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    background:var(--red-tint);border:1px solid #eccfcb;border-radius:10px;padding:11px 13px;margin-bottom:13px;
+  }
+  .togglerow .tl b{display:block;font-size:14px;color:var(--red)}
+  .togglerow .tl span{font-size:12px;color:#7d554f;line-height:1.35;display:block;margin-top:2px}
+  .switch{position:relative;width:46px;height:27px;flex:0 0 46px}
+  .switch input{opacity:0;width:100%;height:100%;position:absolute;z-index:2;margin:0}
+  .switch .track{
+    position:absolute;inset:0;background:#d9cfc6;border-radius:999px;transition:.18s;
+  }
+  .switch .track::after{
+    content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;
+    background:#fff;transition:.18s;box-shadow:0 1px 3px rgba(0,0,0,.25);
+  }
+  .switch input:checked + .track{background:var(--red)}
+  .switch input:checked + .track::after{left:22px}
+
+  /* ---------- Item detail ---------- */
+  .detailphotos{display:flex;gap:10px;overflow-x:auto;margin-bottom:14px;scrollbar-width:none}
+  .detailphotos img{height:190px;border-radius:12px;border:1px solid var(--line)}
+  .kv{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .kv:last-child{border-bottom:none}
+  .kv .k{color:var(--ink-soft);flex:0 0 auto}
+  .kv .v{text-align:right;font-weight:500}
+  .storybox{
+    background:linear-gradient(#f7efdd,#f1e6cb);border-radius:0 10px 10px 0;
+    border-left:3px solid var(--gold);
+    padding:12px 14px;margin-top:12px;
+    font-size:14px;line-height:1.55;color:#6a4d1e;font-style:italic;
+  }
+  .storybox b{display:block;font-style:normal;font-size:11px;letter-spacing:.6px;text-transform:uppercase;margin-bottom:4px;color:#9a7434}
+
+  .toast{
+    position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));
+    background:var(--green-deep);color:#f2ecdc;padding:10px 20px;border-radius:999px;font-size:14px;z-index:80;
+    border:1px solid rgba(212,169,92,.5);
+    opacity:0;transition:opacity .25s;pointer-events:none;
+    box-shadow:0 6px 20px rgba(18,32,25,.35);max-width:88vw;text-align:center;
+  }
+  .toast.show{opacity:1}
+
+  /* ---------- Print ---------- */
+  #printArea{display:none}
+  @media print{
+    body *{visibility:hidden}
+    #printArea,#printArea *{visibility:visible}
+    #printArea{display:block;position:absolute;left:0;top:0;width:100%}
+    nav.tabbar,.fab,header.appbar{display:none!important}
+  }
+  #printArea{font-family:Georgia,serif;color:#1a2320;padding:24px}
+  #printArea h1{font-size:22px;margin-bottom:2px}
+  #printArea .sub{font-size:12px;color:#555;margin-bottom:18px}
+  #printArea h2{font-size:16px;margin:20px 0 8px;border-bottom:1.5px solid #1e3a34;padding-bottom:4px}
+  #printArea table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px}
+  #printArea th,#printArea td{border:1px solid #bbb;padding:6px 8px;text-align:left;vertical-align:top}
+  #printArea th{background:#eef1ee}
+  #printArea .pimg{width:64px;height:48px;object-fit:cover;border-radius:3px}
+  #printArea .sig{margin-top:36px;display:flex;gap:40px}
+  #printArea .sig div{flex:1;border-top:1px solid #333;padding-top:5px;font-size:11px;color:#444}
+  #printArea .legal{font-size:10.5px;color:#666;margin-top:22px;line-height:1.5}
+  #printArea .flagcell{color:#a4392f;font-weight:bold}
+  #printArea .story{font-style:italic;color:#555}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="appbar">
+    <div class="brand">
+      <span class="mark">H</span>
+      <h1>Heirdex</h1>
+      <span class="tagline">ESTATE &amp; LEGACY INVENTORY</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ INVENTORY VIEW ============ -->
+    <section class="view active" id="view-inventory">
+      <div class="dash">
+        <div class="cell"><b id="dashCount">0</b><span>Items</span></div>
+        <div class="cell"><b id="dashValue">$0</b><span>Est. value</span></div>
+        <div class="cell"><b id="dashFlagged">0</b><span>Don't-sell</span></div>
+      </div>
+      <div class="searchrow">
+        <input type="search" id="searchBox" placeholder="Search items…">
+        <select id="sortSel">
+          <option value="new">Newest</option>
+          <option value="valhi">Value ↓</option>
+          <option value="vallo">Value ↑</option>
+          <option value="az">A–Z</option>
+        </select>
+      </div>
+      <div class="chips" id="filterChips"></div>
+      <div class="grid" id="itemGrid"></div>
+      <div class="empty" id="itemEmpty" style="display:none">
+        <div class="big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M9 3.2h6M10 3.2c0 4-3 5.5-3 9.3a5 5 0 0 0 10 0c0-3.8-3-5.3-3-9.3M9.5 21h5"/></svg></div>
+        <h3>Nothing catalogued yet</h3>
+        <p>Tap the gold <b>+</b> button to photograph your first item, note what it's worth, and record who should receive it.</p>
+      </div>
+    </section>
+
+    <!-- ============ HEIRS VIEW ============ -->
+    <section class="view" id="view-heirs">
+      <h2 class="viewtitle">Heirs &amp; Beneficiaries</h2>
+      <div id="heirList"></div>
+      <div class="empty" id="heirEmpty" style="display:none">
+        <div class="big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.1"/><path d="M3.6 19.5c.6-3.3 2.8-5.2 5.4-5.2s4.8 1.9 5.4 5.2"/><circle cx="17" cy="9.2" r="2.3"/><path d="M16.7 14.6c2.1.4 3.5 1.9 4 4.3"/></svg></div>
+        <h3>No heirs added</h3>
+        <p>Add the people who will inherit your belongings, then assign items to them from each item's page.</p>
+      </div>
+      <button class="btn" id="addHeirBtn">+ Add an heir</button>
+    </section>
+
+    <!-- ============ REPORTS VIEW ============ -->
+    <section class="view" id="view-reports">
+      <h2 class="viewtitle">Reports &amp; Documents</h2>
+      <div class="panel">
+        <h3>Personal Property Memorandum</h3>
+        <p class="hint">A printable document listing which items go to which heirs, with signature and date lines. In many states your will can refer to a memorandum like this — ask your estate attorney how to reference it.</p>
+        <button class="btn" id="btnMemo">Print / save as PDF</button>
+      </div>
+      <div class="panel">
+        <h3>Full Inventory Report</h3>
+        <p class="hint">Every item with photos, descriptions, serial numbers and values — useful for insurance, appraisers, or probate.</p>
+        <button class="btn" id="btnFullReport">Print / save as PDF</button>
+      </div>
+      <div class="panel">
+        <h3>Spreadsheet (CSV)</h3>
+        <p class="hint">Download the inventory as a CSV file you can open in Excel or share with your advisor.</p>
+        <button class="btn secondary" id="btnCsv">Download CSV</button>
+      </div>
+    </section>
+
+    <!-- ============ SETTINGS VIEW ============ -->
+    <section class="view" id="view-settings">
+      <h2 class="viewtitle">Settings</h2>
+      <div class="panel">
+        <h3>Owner details</h3>
+        <p class="hint">Shown on the printed memorandum and reports.</p>
+        <div class="field"><label>Owner name</label><input id="setOwner" placeholder="e.g. Margaret L. Chen"></div>
+        <div class="field"><label>Prepared with the guidance of (optional)</label><input id="setAdvisor" placeholder="e.g. Strategic Wealth &amp; Tax Advisory"></div>
+        <button class="btn small" id="saveSettings">Save</button>
+      </div>
+      <div class="panel">
+        <h3>Backup &amp; transfer</h3>
+        <p class="hint">Everything is stored privately on this device — nothing is uploaded anywhere. Download a backup file regularly, and use it to move your inventory to another device.</p>
+        <button class="btn secondary" id="btnBackup">Download backup file</button>
+        <button class="btn secondary" id="btnRestore">Restore from backup</button>
+        <input type="file" id="restoreFile" accept=".json,application/json" style="display:none">
+      </div>
+      <div class="panel">
+        <h3>Danger zone</h3>
+        <button class="btn danger" id="btnWipe">Erase all data on this device</button>
+      </div>
+      <p style="text-align:center;font-size:12px;color:var(--ink-faint);margin:6px 0 20px">
+        Heirdex stores data only on this device. This tool does not provide legal advice —
+        consult an estate attorney about your will and memorandum.
+      </p>
+    </section>
+  </main>
+
+  <button class="fab" id="fabAdd" title="Add item">+</button>
+
+  <nav class="tabbar"><div class="inner">
+    <button data-view="inventory" class="on"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 3.2h6M10 3.2c0 4-3 5.5-3 9.3a5 5 0 0 0 10 0c0-3.8-3-5.3-3-9.3M9.5 21h5"/></svg></span>Inventory</button>
+    <button data-view="heirs"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.1"/><path d="M3.6 19.5c.6-3.3 2.8-5.2 5.4-5.2s4.8 1.9 5.4 5.2"/><circle cx="17" cy="9.2" r="2.3"/><path d="M16.7 14.6c2.1.4 3.5 1.9 4 4.3"/></svg></span>Heirs</button>
+    <button data-view="reports"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.9h8l4 4v14.2H6z"/><path d="M14 2.9v4h4M9.2 12h5.6M9.2 15.8h5.6"/></svg></span>Reports</button>
+    <button data-view="settings"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M19.5 7H20M4 12h2M10.5 12H20M4 17h11M19.7 17H20"/><circle cx="16" cy="7" r="2.1"/><circle cx="7.5" cy="12" r="2.1"/><circle cx="17.5" cy="17" r="2.1"/></svg></span>Settings</button>
+  </div></nav>
+</div>
+
+<!-- ============ ITEM EDITOR MODAL ============ -->
+<div class="modal" id="itemModal">
+  <div class="scrim" data-close></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3 class="sheettitle" id="itemModalTitle">Add item</h3>
+
+    <div class="field">
+      <label>Photos</label>
+      <div class="photorow" id="photoRow"></div>
+      <input type="file" id="photoInput" accept="image/*" capture="environment" multiple style="display:none">
+    </div>
+
+    <div class="field"><label>Item name *</label><input id="fName" placeholder="e.g. Grandfather's pocket watch"></div>
+    <div class="field"><label>Description</label><textarea id="fDesc" placeholder="Maker, age, condition, identifying marks…"></textarea></div>
+
+    <div class="fieldrow">
+      <div class="field"><label>Estimated value ($)</label><input id="fValue" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0"></div>
+      <div class="field"><label>Value based on</label>
+        <select id="fBasis">
+          <option value="Owner estimate">Owner estimate</option>
+          <option value="Professional appraisal">Professional appraisal</option>
+          <option value="Purchase receipt">Purchase receipt</option>
+          <option value="Comparable sales">Comparable sales</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="fieldrow">
+      <div class="field"><label>Room / location</label><input id="fRoom" list="roomList" placeholder="e.g. Living room"><datalist id="roomList"></datalist></div>
+      <div class="field"><label>Category</label>
+        <select id="fCat">
+          <option>Jewelry</option><option>Art</option><option>Antiques</option><option>Collectibles</option>
+          <option>Furniture</option><option>Silver &amp; China</option><option>Watches &amp; Clocks</option>
+          <option>Books &amp; Documents</option><option>Tools &amp; Equipment</option><option>Electronics</option>
+          <option>Musical Instruments</option><option>Firearms</option><option>Coins &amp; Currency</option><option>Other</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="fieldrow">
+      <div class="field"><label>Serial / ID number</label><input id="fSerial" placeholder="Optional"></div>
+      <div class="field"><label>Purchase info</label><input id="fPurchase" placeholder="e.g. Bought 1978, ~$400"></div>
+    </div>
+
+    <div class="field"><label>Goes to (heir)</label><select id="fHeir"><option value="">— Not assigned yet —</option></select></div>
+
+    <div class="field"><label>The story behind this item</label>
+      <textarea id="fStory" placeholder="Why it matters, where it came from, what you want your family to know…"></textarea></div>
+
+    <div class="togglerow">
+      <div class="tl"><b>⚠️ Don't sell this!</b>
+        <span>Flags this item so heirs know it's genuinely valuable — no yard sales.</span></div>
+      <label class="switch"><input type="checkbox" id="fFlag"><span class="track"></span></label>
+    </div>
+
+    <div class="sheetactions">
+      <button class="btn secondary" data-close style="flex:1">Cancel</button>
+      <button class="btn" id="saveItemBtn" style="flex:2">Save item</button>
+    </div>
+    <button class="btn danger" id="deleteItemBtn" style="margin-top:12px;display:none">Delete this item</button>
+  </div>
+</div>
+
+<!-- ============ ITEM DETAIL MODAL ============ -->
+<div class="modal" id="detailModal">
+  <div class="scrim" data-close></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div id="detailBody"></div>
+    <div class="sheetactions">
+      <button class="btn secondary" data-close style="flex:1">Close</button>
+      <button class="btn" id="detailEditBtn" style="flex:1">Edit</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ HEIR EDITOR MODAL ============ -->
+<div class="modal" id="heirModal">
+  <div class="scrim" data-close></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3 class="sheettitle" id="heirModalTitle">Add heir</h3>
+    <div class="field"><label>Name *</label><input id="hName" placeholder="e.g. Sarah Chen"></div>
+    <div class="field"><label>Relationship</label><input id="hRel" placeholder="e.g. Daughter"></div>
+    <div class="field"><label>Notes</label><textarea id="hNotes" placeholder="Contact info, anything they should know…"></textarea></div>
+    <div class="sheetactions">
+      <button class="btn secondary" data-close style="flex:1">Cancel</button>
+      <button class="btn" id="saveHeirBtn" style="flex:2">Save heir</button>
+    </div>
+    <button class="btn danger" id="deleteHeirBtn" style="margin-top:12px;display:none">Remove this heir</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div id="printArea"></div>
+
+<script>
+"use strict";
+/* ================================================================
+   Heirdex — local-first estate inventory.
+   All data lives in IndexedDB on this device. No network calls.
+   ================================================================ */
+
+// ---------------- IndexedDB ----------------
+const DB_NAME = "heirdex", DB_VER = 1;
+let db;
+function openDB(){
+  return new Promise((res, rej) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      d.createObjectStore("items", { keyPath: "id" });
+      d.createObjectStore("heirs", { keyPath: "id" });
+      d.createObjectStore("photos", { keyPath: "id" });
+      d.createObjectStore("meta", { keyPath: "key" });
+    };
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+function tx(store, mode, fn){
+  return new Promise((res, rej) => {
+    const t = db.transaction(store, mode);
+    const s = t.objectStore(store);
+    const out = fn(s);
+    t.oncomplete = () => res(out && out.result !== undefined ? out.result : undefined);
+    t.onerror = () => rej(t.error);
+  });
+}
+const dbPut = (store, val) => tx(store, "readwrite", s => s.put(val));
+const dbDel = (store, key) => tx(store, "readwrite", s => s.delete(key));
+const dbClear = store => tx(store, "readwrite", s => s.clear());
+function dbAll(store){
+  return new Promise((res, rej) => {
+    const t = db.transaction(store, "readonly");
+    const req = t.objectStore(store).getAll();
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+function dbGet(store, key){
+  return new Promise((res, rej) => {
+    const t = db.transaction(store, "readonly");
+    const req = t.objectStore(store).get(key);
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+
+// ---------------- State ----------------
+let items = [], heirs = [], settings = { owner: "", advisor: "" };
+let filter = { q: "", chip: "all", sort: "new" };
+let editingItemId = null, editingHeirId = null;
+let pendingPhotos = [];   // [{id, blob}] staged in the editor
+const photoUrlCache = new Map();
+
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.floor(Math.random()*1e9));
+const fmt$ = n => "$" + (Number(n) || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const HEIR_COLORS = ["#1e3a34","#7c5a22","#5b3a6e","#2f4c7a","#7a3b2f","#3f6b52","#8a6a1f","#54406e"];
+
+async function photoUrl(id){
+  if (photoUrlCache.has(id)) return photoUrlCache.get(id);
+  const rec = await dbGet("photos", id);
+  if (!rec) return null;
+  const url = URL.createObjectURL(rec.blob);
+  photoUrlCache.set(id, url);
+  return url;
+}
+
+// ---------------- Toast ----------------
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+}
+
+// ---------------- Navigation ----------------
+document.querySelectorAll("nav.tabbar button").forEach(btn => {
+  btn.addEventListener("click", () => showView(btn.dataset.view));
+});
+function showView(name){
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
+  document.querySelectorAll("nav.tabbar button").forEach(b => b.classList.toggle("on", b.dataset.view === name));
+  document.getElementById("fabAdd").style.display = name === "inventory" ? "flex" : "none";
+}
+
+// ---------------- Modals ----------------
+function openModal(id){ document.getElementById(id).classList.add("open"); }
+function closeModal(id){ document.getElementById(id).classList.remove("open"); }
+document.querySelectorAll(".modal [data-close], .modal .scrim").forEach(el => {
+  el.addEventListener("click", e => {
+    if (e.target.hasAttribute("data-close")) e.target.closest(".modal").classList.remove("open");
+  });
+});
+
+// ---------------- Photo handling ----------------
+function compressImage(file){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const MAX = 1280;
+      let { width: w, height: h } = img;
+      if (w > MAX || h > MAX){
+        const k = MAX / Math.max(w, h);
+        w = Math.round(w * k); h = Math.round(h * k);
+      }
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      c.getContext("2d").drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => b ? res(b) : rej(new Error("compress failed")), "image/jpeg", 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("bad image")); };
+    img.src = url;
+  });
+}
+document.getElementById("photoInput").addEventListener("change", async e => {
+  for (const f of e.target.files){
+    try {
+      const blob = await compressImage(f);
+      pendingPhotos.push({ id: uid(), blob });
+    } catch(err){ toast("Couldn't read one of the photos"); }
+  }
+  e.target.value = "";
+  renderPhotoRow();
+});
+function renderPhotoRow(){
+  const row = document.getElementById("photoRow");
+  row.innerHTML = "";
+  pendingPhotos.forEach((p, i) => {
+    const d = document.createElement("div");
+    d.className = "ph";
+    const img = document.createElement("img");
+    if (p.blob) img.src = URL.createObjectURL(p.blob);
+    else photoUrl(p.id).then(u => { if (u) img.src = u; });
+    const rm = document.createElement("button");
+    rm.className = "rm"; rm.textContent = "✕";
+    rm.addEventListener("click", () => { pendingPhotos.splice(i, 1); renderPhotoRow(); });
+    d.append(img, rm);
+    row.appendChild(d);
+  });
+  const add = document.createElement("button");
+  add.className = "addph"; add.textContent = "📷";
+  add.title = "Add photo";
+  add.addEventListener("click", () => document.getElementById("photoInput").click());
+  row.appendChild(add);
+}
+
+// ---------------- Item editor ----------------
+document.getElementById("fabAdd").addEventListener("click", () => openItemEditor(null));
+
+function openItemEditor(id){
+  editingItemId = id;
+  const it = items.find(x => x.id === id);
+  document.getElementById("itemModalTitle").textContent = it ? "Edit item" : "Add item";
+  document.getElementById("deleteItemBtn").style.display = it ? "block" : "none";
+  document.getElementById("fName").value = it?.name || "";
+  document.getElementById("fDesc").value = it?.description || "";
+  document.getElementById("fValue").value = it?.value ?? "";
+  document.getElementById("fBasis").value = it?.basis || "Owner estimate";
+  document.getElementById("fRoom").value = it?.room || "";
+  document.getElementById("fCat").value = it?.category || "Other";
+  document.getElementById("fSerial").value = it?.serial || "";
+  document.getElementById("fPurchase").value = it?.purchase || "";
+  document.getElementById("fStory").value = it?.story || "";
+  document.getElementById("fFlag").checked = !!it?.flagged;
+  // heirs dropdown
+  const sel = document.getElementById("fHeir");
+  sel.innerHTML = '<option value="">— Not assigned yet —</option>' +
+    heirs.map(h => `<option value="${h.id}">${esc(h.name)}${h.relation ? " (" + esc(h.relation) + ")" : ""}</option>`).join("");
+  sel.value = it?.heirId || "";
+  // room datalist from existing rooms
+  document.getElementById("roomList").innerHTML =
+    [...new Set(items.map(x => x.room).filter(Boolean))].map(r => `<option value="${esc(r)}">`).join("");
+  // photos: existing ids staged without blobs (kept), new ones carry blobs
+  pendingPhotos = (it?.photoIds || []).map(pid => ({ id: pid, blob: null }));
+  renderPhotoRow();
+  closeModal("detailModal");
+  openModal("itemModal");
+}
+
+document.getElementById("saveItemBtn").addEventListener("click", async () => {
+  const name = document.getElementById("fName").value.trim();
+  if (!name){ toast("Please give the item a name"); return; }
+  const existing = items.find(x => x.id === editingItemId);
+  const rec = {
+    id: editingItemId || uid(),
+    name,
+    description: document.getElementById("fDesc").value.trim(),
+    value: parseFloat(document.getElementById("fValue").value) || 0,
+    basis: document.getElementById("fBasis").value,
+    room: document.getElementById("fRoom").value.trim(),
+    category: document.getElementById("fCat").value,
+    serial: document.getElementById("fSerial").value.trim(),
+    purchase: document.getElementById("fPurchase").value.trim(),
+    heirId: document.getElementById("fHeir").value || null,
+    story: document.getElementById("fStory").value.trim(),
+    flagged: document.getElementById("fFlag").checked,
+    photoIds: pendingPhotos.map(p => p.id),
+    createdAt: existing?.createdAt || Date.now(),
+    updatedAt: Date.now()
+  };
+  // persist new photo blobs
+  for (const p of pendingPhotos){
+    if (p.blob) await dbPut("photos", { id: p.id, blob: p.blob });
+  }
+  // remove photos dropped from an existing item
+  if (existing){
+    for (const oldId of existing.photoIds || []){
+      if (!rec.photoIds.includes(oldId)){
+        await dbDel("photos", oldId);
+        photoUrlCache.delete(oldId);
+      }
+    }
+  }
+  await dbPut("items", rec);
+  if (existing) items[items.indexOf(existing)] = rec; else items.push(rec);
+  closeModal("itemModal");
+  toast(existing ? "Item updated" : "Item added to your inventory");
+  renderAll();
+});
+
+document.getElementById("deleteItemBtn").addEventListener("click", async () => {
+  const it = items.find(x => x.id === editingItemId);
+  if (!it) return;
+  if (!confirm(`Delete "${it.name}" and its photos? This cannot be undone.`)) return;
+  for (const pid of it.photoIds || []){ await dbDel("photos", pid); photoUrlCache.delete(pid); }
+  await dbDel("items", it.id);
+  items = items.filter(x => x.id !== it.id);
+  closeModal("itemModal");
+  toast("Item deleted");
+  renderAll();
+});
+
+// ---------------- Item detail ----------------
+async function openDetail(id){
+  const it = items.find(x => x.id === id);
+  if (!it) return;
+  editingItemId = id;
+  const heir = heirs.find(h => h.id === it.heirId);
+  let photosHtml = "";
+  for (const pid of it.photoIds || []){
+    const u = await photoUrl(pid);
+    if (u) photosHtml += `<img src="${u}" alt="">`;
+  }
+  const rows = [
+    ["Estimated value", `<b style="font-family:var(--serif);color:var(--green)">${fmt$(it.value)}</b> <span style="color:var(--ink-faint);font-weight:400">(${esc(it.basis)})</span>`],
+    ["Goes to", heir ? esc(heir.name) + (heir.relation ? ", " + esc(heir.relation) : "") : '<span style="color:var(--ink-faint)">Not assigned</span>'],
+    ["Room", esc(it.room) || "—"],
+    ["Category", esc(it.category) || "—"],
+    ["Serial / ID", esc(it.serial) || "—"],
+    ["Purchase info", esc(it.purchase) || "—"]
+  ];
+  document.getElementById("detailBody").innerHTML = `
+    <h3 class="sheettitle" style="margin-bottom:10px">${esc(it.name)}
+      ${it.flagged ? '<span class="flagbadge" style="position:static;margin-left:8px;vertical-align:middle">DON\'T SELL</span>' : ""}</h3>
+    ${photosHtml ? `<div class="detailphotos">${photosHtml}</div>` : ""}
+    ${it.description ? `<p style="font-size:14px;line-height:1.55;color:var(--ink-soft);margin-bottom:12px">${esc(it.description)}</p>` : ""}
+    <div>${rows.map(([k,v]) => `<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`).join("")}</div>
+    ${it.story ? `<div class="storybox"><b>The story</b>${esc(it.story)}</div>` : ""}`;
+  openModal("detailModal");
+}
+document.getElementById("detailEditBtn").addEventListener("click", () => openItemEditor(editingItemId));
+
+// ---------------- Heirs ----------------
+document.getElementById("addHeirBtn").addEventListener("click", () => openHeirEditor(null));
+function openHeirEditor(id){
+  editingHeirId = id;
+  const h = heirs.find(x => x.id === id);
+  document.getElementById("heirModalTitle").textContent = h ? "Edit heir" : "Add heir";
+  document.getElementById("deleteHeirBtn").style.display = h ? "block" : "none";
+  document.getElementById("hName").value = h?.name || "";
+  document.getElementById("hRel").value = h?.relation || "";
+  document.getElementById("hNotes").value = h?.notes || "";
+  openModal("heirModal");
+}
+document.getElementById("saveHeirBtn").addEventListener("click", async () => {
+  const name = document.getElementById("hName").value.trim();
+  if (!name){ toast("Please enter a name"); return; }
+  const existing = heirs.find(x => x.id === editingHeirId);
+  const rec = {
+    id: editingHeirId || uid(),
+    name,
+    relation: document.getElementById("hRel").value.trim(),
+    notes: document.getElementById("hNotes").value.trim(),
+    color: existing?.color || HEIR_COLORS[heirs.length % HEIR_COLORS.length]
+  };
+  await dbPut("heirs", rec);
+  if (existing) heirs[heirs.indexOf(existing)] = rec; else heirs.push(rec);
+  closeModal("heirModal");
+  toast(existing ? "Heir updated" : "Heir added");
+  renderAll();
+});
+document.getElementById("deleteHeirBtn").addEventListener("click", async () => {
+  const h = heirs.find(x => x.id === editingHeirId);
+  if (!h) return;
+  const assigned = items.filter(i => i.heirId === h.id).length;
+  if (!confirm(`Remove ${h.name}?` + (assigned ? ` ${assigned} item(s) will become unassigned.` : ""))) return;
+  await dbDel("heirs", h.id);
+  heirs = heirs.filter(x => x.id !== h.id);
+  for (const it of items){
+    if (it.heirId === h.id){ it.heirId = null; await dbPut("items", it); }
+  }
+  closeModal("heirModal");
+  toast("Heir removed");
+  renderAll();
+});
+
+// ---------------- Rendering ----------------
+function currentItems(){
+  let list = [...items];
+  const q = filter.q.toLowerCase();
+  if (q) list = list.filter(i =>
+    [i.name, i.description, i.room, i.category, i.serial, i.story].join(" ").toLowerCase().includes(q));
+  if (filter.chip === "flagged") list = list.filter(i => i.flagged);
+  else if (filter.chip === "unassigned") list = list.filter(i => !i.heirId);
+  else if (filter.chip.startsWith("heir:")) list = list.filter(i => i.heirId === filter.chip.slice(5));
+  else if (filter.chip.startsWith("room:")) list = list.filter(i => i.room === filter.chip.slice(5));
+  switch (filter.sort){
+    case "valhi": list.sort((a,b) => b.value - a.value); break;
+    case "vallo": list.sort((a,b) => a.value - b.value); break;
+    case "az":    list.sort((a,b) => a.name.localeCompare(b.name)); break;
+    default:      list.sort((a,b) => b.createdAt - a.createdAt);
+  }
+  return list;
+}
+
+function renderChips(){
+  const wrap = document.getElementById("filterChips");
+  const rooms = [...new Set(items.map(i => i.room).filter(Boolean))];
+  const defs = [
+    ["all", "All"],
+    ["flagged", "⚠️ Don't-sell"],
+    ["unassigned", "Unassigned"],
+    ...heirs.map(h => ["heir:" + h.id, "→ " + h.name]),
+    ...rooms.map(r => ["room:" + r, r])
+  ];
+  wrap.innerHTML = "";
+  defs.forEach(([key, label]) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (filter.chip === key ? " on" : "");
+    b.textContent = label;
+    b.addEventListener("click", () => { filter.chip = key; renderInventory(); });
+    wrap.appendChild(b);
+  });
+}
+
+async function renderInventory(){
+  renderChips();
+  const list = currentItems();
+  const grid = document.getElementById("itemGrid");
+  document.getElementById("itemEmpty").style.display = items.length ? "none" : "block";
+  grid.innerHTML = "";
+  document.getElementById("dashCount").textContent = items.length;
+  document.getElementById("dashValue").textContent = fmt$(items.reduce((s,i) => s + (i.value||0), 0));
+  document.getElementById("dashFlagged").textContent = items.filter(i => i.flagged).length;
+  for (const it of list){
+    const heir = heirs.find(h => h.id === it.heirId);
+    const card = document.createElement("button");
+    card.className = "itemcard";
+    card.innerHTML = `
+      <div class="thumb">${it.flagged ? '<span class="flagbadge">DON\'T SELL</span>' : ""}<svg class="noimg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M9 3.2h6M10 3.2c0 4-3 5.5-3 9.3a5 5 0 0 0 10 0c0-3.8-3-5.3-3-9.3M9.5 21h5"/></svg></div>
+      <div class="meta">
+        <div class="name">${esc(it.name)}</div>
+        <div class="val">${fmt$(it.value)}</div>
+        ${heir ? `<span class="heirtag">→ ${esc(heir.name)}</span>` : ""}
+      </div>`;
+    card.addEventListener("click", () => openDetail(it.id));
+    grid.appendChild(card);
+    if (it.photoIds?.length){
+      photoUrl(it.photoIds[0]).then(u => {
+        if (!u) return;
+        const th = card.querySelector(".thumb");
+        th.querySelector(".noimg")?.remove();
+        const img = document.createElement("img");
+        img.src = u; img.alt = "";
+        th.appendChild(img);
+      });
+    }
+  }
+}
+
+function renderHeirs(){
+  const wrap = document.getElementById("heirList");
+  document.getElementById("heirEmpty").style.display = heirs.length ? "none" : "block";
+  wrap.innerHTML = "";
+  heirs.forEach(h => {
+    const assigned = items.filter(i => i.heirId === h.id);
+    const total = assigned.reduce((s,i) => s + (i.value||0), 0);
+    const card = document.createElement("button");
+    card.className = "heircard";
+    card.innerHTML = `
+      <span class="avatar" style="background:${h.color}">${esc(h.name.trim()[0]?.toUpperCase() || "?")}</span>
+      <span class="hinfo">
+        <span class="hname">${esc(h.name)}</span><br>
+        <span class="hrel">${esc(h.relation) || "&nbsp;"}</span>
+      </span>
+      <span class="hstats"><b>${fmt$(total)}</b><span>${assigned.length} item${assigned.length === 1 ? "" : "s"}</span></span>`;
+    card.addEventListener("click", () => openHeirEditor(h.id));
+    wrap.appendChild(card);
+  });
+}
+
+function renderAll(){ renderInventory(); renderHeirs(); }
+
+// search & sort wiring
+document.getElementById("searchBox").addEventListener("input", e => { filter.q = e.target.value; renderInventory(); });
+document.getElementById("sortSel").addEventListener("change", e => { filter.sort = e.target.value; renderInventory(); });
+
+// ---------------- Settings ----------------
+document.getElementById("saveSettings").addEventListener("click", async () => {
+  settings.owner = document.getElementById("setOwner").value.trim();
+  settings.advisor = document.getElementById("setAdvisor").value.trim();
+  await dbPut("meta", { key: "settings", ...settings });
+  toast("Settings saved");
+});
+
+// ---------------- Reports ----------------
+const today = () => new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+
+async function printMemo(){
+  if (!items.length){ toast("Add some items first"); return; }
+  const groups = [
+    ...heirs.map(h => ({ heir: h, list: items.filter(i => i.heirId === h.id) })).filter(g => g.list.length),
+    { heir: null, list: items.filter(i => !i.heirId) }
+  ];
+  let html = `
+    <h1>Personal Property Memorandum</h1>
+    <div class="sub">Prepared by ${esc(settings.owner) || "____________________"} on ${today()}
+      ${settings.advisor ? " · with the guidance of " + esc(settings.advisor) : ""}</div>
+    <p style="font-size:12px;margin-bottom:6px">I direct that the following items of tangible personal property be distributed
+    to the persons named below. This memorandum is referred to in my will.</p>`;
+  for (const g of groups){
+    if (!g.list.length) continue;
+    html += `<h2>${g.heir ? esc(g.heir.name) + (g.heir.relation ? " — " + esc(g.heir.relation) : "") : "Not yet assigned"}</h2>
+      <table><tr><th style="width:70px">Photo</th><th>Item</th><th>Description &amp; story</th><th style="width:80px">Est. value</th></tr>`;
+    for (const it of g.list){
+      let imgTag = "";
+      if (it.photoIds?.length){
+        const u = await photoUrl(it.photoIds[0]);
+        if (u) imgTag = `<img class="pimg" src="${u}">`;
+      }
+      html += `<tr>
+        <td>${imgTag}</td>
+        <td><b>${esc(it.name)}</b>${it.flagged ? '<br><span class="flagcell">⚠ Valuable — do not sell casually</span>' : ""}
+          ${it.serial ? "<br>Serial: " + esc(it.serial) : ""}</td>
+        <td>${esc(it.description)}${it.story ? `<div class="story">"${esc(it.story)}"</div>` : ""}</td>
+        <td>${fmt$(it.value)}<br><span style="color:#777">${esc(it.basis)}</span></td></tr>`;
+    }
+    html += `</table>`;
+  }
+  html += `
+    <div class="sig">
+      <div>Signature</div>
+      <div>Date</div>
+    </div>
+    <p class="legal">This memorandum is intended to be referenced by the owner's will where state law permits
+    (a "personal property memorandum" or "tangible personal property list"). Values are estimates unless noted as
+    professional appraisals. Consult an estate attorney to ensure this document is properly incorporated.</p>`;
+  document.getElementById("printArea").innerHTML = html;
+  window.print();
+}
+
+async function printFullReport(){
+  if (!items.length){ toast("Add some items first"); return; }
+  const total = items.reduce((s,i) => s + (i.value||0), 0);
+  let html = `
+    <h1>Household Inventory Report</h1>
+    <div class="sub">${esc(settings.owner) || ""} · ${today()} · ${items.length} items · Total estimated value ${fmt$(total)}</div>
+    <table><tr><th style="width:70px">Photo</th><th>Item</th><th>Room / Category</th><th>Description</th><th style="width:90px">Serial</th><th style="width:80px">Value</th></tr>`;
+  const sorted = [...items].sort((a,b) => b.value - a.value);
+  for (const it of sorted){
+    let imgTag = "";
+    if (it.photoIds?.length){
+      const u = await photoUrl(it.photoIds[0]);
+      if (u) imgTag = `<img class="pimg" src="${u}">`;
+    }
+    html += `<tr>
+      <td>${imgTag}</td>
+      <td><b>${esc(it.name)}</b>${it.flagged ? '<br><span class="flagcell">⚠ High value</span>' : ""}</td>
+      <td>${esc(it.room)}${it.room && it.category ? " / " : ""}${esc(it.category)}</td>
+      <td>${esc(it.description)}${it.purchase ? "<br>Purchased: " + esc(it.purchase) : ""}</td>
+      <td>${esc(it.serial)}</td>
+      <td>${fmt$(it.value)}<br><span style="color:#777">${esc(it.basis)}</span></td></tr>`;
+  }
+  html += `</table>
+    <p class="legal">Generated with Heirdex. Values marked "Owner estimate" have not been professionally appraised.</p>`;
+  document.getElementById("printArea").innerHTML = html;
+  window.print();
+}
+
+function downloadCsv(){
+  if (!items.length){ toast("Add some items first"); return; }
+  const cols = ["Name","Description","Value","Value basis","Room","Category","Serial","Purchase info","Goes to","Don't sell","Story"];
+  const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const rows = items.map(i => [
+    i.name, i.description, i.value, i.basis, i.room, i.category, i.serial, i.purchase,
+    heirs.find(h => h.id === i.heirId)?.name || "", i.flagged ? "YES" : "", i.story
+  ].map(q).join(","));
+  const blob = new Blob(["﻿" + cols.map(q).join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
+  triggerDownload(blob, "heirdex-inventory.csv");
+}
+
+function triggerDownload(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+document.getElementById("btnMemo").addEventListener("click", printMemo);
+document.getElementById("btnFullReport").addEventListener("click", printFullReport);
+document.getElementById("btnCsv").addEventListener("click", downloadCsv);
+
+// ---------------- Backup & restore ----------------
+const blobToB64 = blob => new Promise(res => {
+  const r = new FileReader();
+  r.onload = () => res(r.result.split(",")[1]);
+  r.readAsDataURL(blob);
+});
+const b64ToBlob = (b64, type = "image/jpeg") => {
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type });
+};
+
+document.getElementById("btnBackup").addEventListener("click", async () => {
+  toast("Preparing backup…");
+  const photos = await dbAll("photos");
+  const packed = [];
+  for (const p of photos) packed.push({ id: p.id, b64: await blobToB64(p.blob) });
+  const payload = { app: "heirdex", version: 1, exportedAt: new Date().toISOString(), settings, heirs, items, photos: packed };
+  triggerDownload(new Blob([JSON.stringify(payload)], { type: "application/json" }),
+    "heirdex-backup-" + new Date().toISOString().slice(0,10) + ".json");
+  toast("Backup downloaded — keep it somewhere safe");
+});
+
+document.getElementById("btnRestore").addEventListener("click", () => document.getElementById("restoreFile").click());
+document.getElementById("restoreFile").addEventListener("change", async e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  let data;
+  try { data = JSON.parse(await f.text()); } catch { toast("That file isn't a valid backup"); return; }
+  if ((data.app !== "heirdex" && data.app !== "heirloom") || !Array.isArray(data.items)){ toast("That file isn't a Heirdex backup"); return; }
+  if (!confirm(`Restore backup from ${data.exportedAt?.slice(0,10) || "unknown date"}? This replaces everything currently on this device (${items.length} items).`)) return;
+  await dbClear("items"); await dbClear("heirs"); await dbClear("photos");
+  photoUrlCache.clear();
+  for (const h of data.heirs || []) await dbPut("heirs", h);
+  for (const i of data.items || []) await dbPut("items", i);
+  for (const p of data.photos || []) await dbPut("photos", { id: p.id, blob: b64ToBlob(p.b64) });
+  settings = { owner: data.settings?.owner || "", advisor: data.settings?.advisor || "" };
+  await dbPut("meta", { key: "settings", ...settings });
+  items = data.items || []; heirs = data.heirs || [];
+  document.getElementById("setOwner").value = settings.owner;
+  document.getElementById("setAdvisor").value = settings.advisor;
+  toast("Backup restored");
+  renderAll();
+});
+
+document.getElementById("btnWipe").addEventListener("click", async () => {
+  if (!confirm("Erase ALL items, heirs and photos from this device? This cannot be undone.")) return;
+  if (!confirm("Really sure? Consider downloading a backup first.")) return;
+  await dbClear("items"); await dbClear("heirs"); await dbClear("photos"); await dbClear("meta");
+  items = []; heirs = []; settings = { owner: "", advisor: "" };
+  photoUrlCache.clear();
+  document.getElementById("setOwner").value = "";
+  document.getElementById("setAdvisor").value = "";
+  toast("All data erased");
+  renderAll();
+});
+
+// ---------------- Boot ----------------
+(async function boot(){
+  db = await openDB();
+  items = await dbAll("items");
+  heirs = await dbAll("heirs");
+  const s = await dbGet("meta", "settings");
+  if (s){ settings = { owner: s.owner || "", advisor: s.advisor || "" }; }
+  document.getElementById("setOwner").value = settings.owner;
+  document.getElementById("setAdvisor").value = settings.advisor;
+  renderAll();
+  if ("serviceWorker" in navigator && location.protocol !== "file:"){
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>

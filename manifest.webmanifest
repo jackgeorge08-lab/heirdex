@@ -1,0 +1,15 @@
+{
+  "name": "Heirdex — Estate Inventory",
+  "short_name": "Heirdex",
+  "description": "Catalog your valuables with photos, values and stories so your heirs know what matters.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf7f1",
+  "theme_color": "#1e3a34",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
