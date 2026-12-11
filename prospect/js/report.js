@@ -3,41 +3,44 @@ import { esc, money, pct, int, ordinal, fmtDate, bars, stateName } from "./fmt.j
 import { noticed, matchOfferings, typeLabel, START_PLAN_OFFERING } from "./signals.js";
 
 const REPORT_CSS = `
-*{box-sizing:border-box}body{margin:0;background:#e9ecf1;font:12.5px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f2937}
-.page{width:8.5in;min-height:11in;margin:20px auto;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.12);padding:.55in .6in .5in;position:relative;display:flex;flex-direction:column}
+*{box-sizing:border-box}body{margin:0;background:#e9ecf1;font:11.5px/1.42 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f2937}
+.page{width:8.5in;min-height:11in;margin:20px auto;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.12);padding:.5in .55in .45in;position:relative;display:flex;flex-direction:column}
 @media print{body{background:#fff}.page{margin:0;box-shadow:none;width:auto;min-height:auto;padding:0;page-break-after:always;break-after:page}.page:last-child{page-break-after:auto;break-after:auto}}
 @page{size:letter;margin:.5in}
-.band{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid var(--c);padding-bottom:12px;margin-bottom:16px}
+.band{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid var(--c);padding-bottom:10px;margin-bottom:12px}
 .firm{font-weight:700;font-size:15px;color:var(--c)}.firm small{display:block;font-weight:400;color:#6b7280;font-size:11px}
 .kind{text-align:right;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#6b7280}
-h1{font-size:23px;margin:0 0 2px;color:#111827;letter-spacing:-.01em}
-.prep{color:#4b5563;margin-bottom:12px}
-.intro{font-size:13px;color:#374151;margin:0 0 16px}
-h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--c);margin:16px 0 8px}
+h1{font-size:21px;margin:0 0 2px;color:#111827;letter-spacing:-.01em}
+.prep{color:#4b5563;margin-bottom:8px}
+.intro{font-size:12px;color:#374151;margin:0 0 4px}
+h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--c);margin:13px 0 6px}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.kpi{border:1px solid #e5e7eb;border-radius:8px;padding:8px 11px}
-.kpi b{display:block;font-size:17px;color:#111827}.kpi span{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#6b7280}.kpi small{display:block;color:#6b7280;font-size:10.5px}
-.charts{display:grid;grid-template-columns:1.1fr 1fr;gap:14px;align-items:start;margin-top:10px}
-.chartbox{border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px}
+.kpi{border:1px solid #e5e7eb;border-radius:8px;padding:6px 10px}
+.kpi b{display:block;font-size:15.5px;color:#111827}.kpi span{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#6b7280}.kpi small{display:block;color:#6b7280;font-size:10.5px}
+.charts{display:grid;grid-template-columns:1.1fr 1fr;gap:12px;align-items:stretch;margin-top:8px}
+.chartbox{border:1px solid #e5e7eb;border-radius:8px;padding:8px 12px}
 .chartbox .t{font-size:11px;font-weight:600;color:#374151;margin-bottom:4px}
-.gauge{margin:10px 0 4px}.gauge .lab{display:flex;justify-content:space-between;font-size:10.5px;color:#6b7280}
+.gauge{margin:12px 0 2px}.gauge .lab{display:flex;justify-content:space-between;font-size:10px;color:#6b7280;margin-top:5px}
 .gauge .track{position:relative;height:8px;border-radius:4px;background:linear-gradient(90deg,#fecaca,#fde68a 45%,#bbf7d0)}
 .gauge .mk{position:absolute;top:-4px;width:16px;height:16px;border-radius:50%;background:#111827;border:3px solid #fff;margin-left:-8px;box-shadow:0 0 0 1px #9ca3af}
-.gauge .cap{font-size:11.5px;margin-top:6px;color:#374151}
-.n{list-style:none;margin:0;padding:0}.n li{padding:7px 0 7px 14px;border-bottom:1px solid #f1f5f9;position:relative}
-.n li:before{content:"";position:absolute;left:0;top:13px;width:6px;height:6px;border-radius:50%;background:var(--c)}
+.gauge .cap{font-size:11px;margin-top:2px;color:#374151}
+.n{list-style:none;margin:0;padding:0}.n li{padding:4px 0 4px 14px;border-bottom:1px solid #f1f5f9;position:relative}
+.n li:before{content:"";position:absolute;left:0;top:10px;width:6px;height:6px;border-radius:50%;background:var(--c)}
 .n b{color:#111827}
-.offers{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.offer{background:#f8fafc;border-left:3px solid var(--c);border-radius:4px;padding:8px 10px}.offer b{display:block;color:#111827;margin-bottom:1px}
-.cta{margin-top:16px;background:var(--c);color:#fff;border-radius:10px;padding:13px 16px;display:flex;justify-content:space-between;gap:16px;align-items:center}
+.offers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.offer{background:#f8fafc;border-left:3px solid var(--c);border-radius:4px;padding:6px 9px;font-size:10.8px;line-height:1.38}.offer b{display:block;color:#111827;margin-bottom:2px;font-size:11.5px}
+.cta{margin-top:12px;background:var(--c);color:#fff;border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;gap:16px;align-items:center}
 .cta p{margin:0;font-size:13px;max-width:60%}.cta .who{text-align:right;font-size:12px;line-height:1.45}.cta .who b{font-size:13.5px}
-.foot{margin-top:auto;padding-top:14px;font-size:9.5px;color:#6b7280;line-height:1.45}
+.foot{margin-top:auto;padding-top:10px;font-size:8.6px;color:#6b7280;line-height:1.45}
 .pts{margin:0;padding-left:18px}.pts li{margin:4px 0}
 .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 `;
 
+// Shrinks any page whose content would run past one letter sheet (10in of content inside 0.5in margins).
+const FIT = `(function(){var H=960;document.querySelectorAll(".page").forEach(function(p){p.style.minHeight="0";var k=p.children,h=k[k.length-1].getBoundingClientRect().bottom-k[0].getBoundingClientRect().top;p.style.minHeight="";if(h>H)p.style.zoom=Math.max(.75,H/h).toFixed(3);});})();`;
+
 function shell(title, color, body) {
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{--c:${esc(color || "#1d4ed8")}}${REPORT_CSS}</style></head><body>${body}</body></html>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{--c:${esc(color || "#1d4ed8")}}${REPORT_CSS}</style></head><body>${body}<script>${FIT}</script></body></html>`;
 }
 
 function header(profile, kind) {
@@ -51,7 +54,7 @@ function ctaBox(profile) {
 
 function gauge(pctile, { leftLabel, rightLabel, caption }) {
   if (pctile == null) return "";
-  return `<div class="gauge"><div class="lab"><span>${esc(leftLabel)}</span><span>${esc(rightLabel)}</span></div><div class="track"><div class="mk" style="left:${Math.max(2, Math.min(98, pctile))}%"></div></div><div class="cap">${caption}</div></div>`;
+  return `<div class="gauge"><div class="track"><div class="mk" style="left:${Math.max(2, Math.min(98, pctile))}%"></div></div><div class="lab"><span>${esc(leftLabel)}</span><span>${esc(rightLabel)}</span></div><div class="cap">${caption}</div></div>`;
 }
 
 /**
@@ -62,7 +65,7 @@ export function leadReportSection(lead, det, profile, offerings, opts = {}) {
   const sec = { glance: true, charts: true, noticed: true, help: true, ...(opts.sections || {}) };
   const allNoticed = noticed(lead, det);
   const items = opts.noticedIds ? allNoticed.filter((n, i) => opts.noticedIds.has(i)) : allNoticed.slice(0, 4);
-  const offers = opts.offeringIds ? offerings.filter((o) => opts.offeringIds.has(o.id)) : matchOfferings(lead, offerings, 4);
+  const offers = opts.offeringIds ? offerings.filter((o) => opts.offeringIds.has(o.id)) : matchOfferings(lead, offerings, 3);
   const dm = lead.dm?.name;
   const primary = (det.plans || [])[0];
   const yrs = primary?.yrs || [];
@@ -83,7 +86,7 @@ export function leadReportSection(lead, det, profile, offerings, opts = {}) {
   }
   if (sec.charts && (a.hist || []).length) {
     const feeRank = lastY.feeRank;
-    body += `<div class="charts"><div class="chartbox"><div class="t">Plan net assets at year end</div>${bars(a.hist.map(([y, v]) => ({ label: String(y), v })), { color: profile.color || "#1d4ed8", w: 300, h: 150 })}</div><div class="chartbox"><div class="t">How the plan compares (${esc(stateName(lead.state))} peers)</div>
+    body += `<div class="charts"><div class="chartbox"><div class="t">Plan net assets at year end</div>${bars(a.hist.map(([y, v]) => ({ label: String(y), v })), { color: profile.color || "#1d4ed8", w: 300, h: 122 })}</div><div class="chartbox"><div class="t">How the plan compares (${esc(stateName(lead.state))} peers)</div>
       ${gauge(a.retPct, { leftLabel: "Lower return", rightLabel: "Higher return", caption: `Estimated return ranks in the <b>${a.retPct != null ? ordinal(a.retPct) : ""} percentile</b> of comparable plans.` })}
       ${feeRank != null ? gauge(100 - feeRank, { leftLabel: "Higher cost", rightLabel: "Lower cost", caption: `Plan-paid expenses are higher than <b>${Math.round(feeRank)}%</b> of plans its size.` }) : ""}
       ${a.retPct == null && feeRank == null ? `<p style="color:#6b7280;font-size:11.5px">Peer rankings need a calendar plan year and enough comparable plans; the figures at left come straight from the plan's filings.</p>` : ""}

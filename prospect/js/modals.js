@@ -21,7 +21,7 @@ export async function openReport(id) {
   const items = noticed(lead, det);
   const selN = new Set(items.slice(0, 4).map((_, i) => i));
   const offerings = st.offerings.filter((o) => o.on);
-  const selO = new Set(matchOfferings(lead, offerings, 4).map((o) => o.id));
+  const selO = new Set(matchOfferings(lead, offerings, 3).map((o) => o.id));
   const sec = { glance: true, charts: true, noticed: true, help: true };
   const panel = openLayer("modal", `
     <div class="mhead"><h3>Prospect report · ${esc(lead.name)}</h3>

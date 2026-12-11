@@ -165,8 +165,10 @@ export function noticed(lead, det) {
         add(id, "Your plan is winding down", `The ${f.lbl || "latest"} filing for the ${f.plan} indicates the plan is being terminated. We help coordinate final distributions, participant rollovers and the final filing so the process is clean for owners and employees.`); break;
       case "rollover":
         if (f.why === "separated") add(id, "Former employees still in the plan", `${int(f.sep)} of ${int(f.partic)} participants are former employees who still hold balances. Helping them consolidate can trim plan costs and your administrative work.`); break;
-      case "fees":
-        add(id, "Plan expenses are on the high side", `In the latest plan year, ${money(f.fees)} in administrative expenses was paid from plan assets — about ${pct(f.pct, 2)} of assets. That is higher than roughly 90% of similar-size ${where} plans filing the same form. A benchmark confirms whether you are getting full value for what participants pay.`); break;
+      case "fees": {
+        const rank = (det?.plans || []).find((p) => p.name === f.plan)?.yrs?.slice(-1)[0]?.feeRank;
+        add(id, "Plan expenses are on the high side", `In the latest plan year, ${money(f.fees)} in administrative expenses was paid from plan assets — about ${pct(f.pct, 2)} of assets. That is higher than ${rank != null ? `about ${Math.round(rank)}%` : "roughly 90%"} of similar-size ${where} plans filing the same form. A benchmark confirms whether you are getting full value for what participants pay.`); break;
+      }
       case "lagging":
         add(id, "Investment results trailed peers", `Based on the plan's reported figures, its estimated ${f.lbl} return was ${pct(f.ret)}, around the ${ordinal(f.pct)} percentile of comparable ${where} plans. A review of the fund lineup and default option can help participants.`); break;
       case "noadvisor":
