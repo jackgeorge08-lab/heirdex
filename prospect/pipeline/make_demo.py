@@ -17,8 +17,9 @@ R = random.Random(5500)
 HERE = os.path.dirname(os.path.abspath(__file__))
 RAW = os.path.join(HERE, "demo_raw")
 TODAY = date(2026, 12, 11)
-N_SPONSORS = 1400
+N_SPONSORS = 2200
 N_NOPLAN = 700
+PA_SHARE = 0.45
 
 WORDS = ["Coastal", "Gulf Breeze", "Palmetto", "Sawgrass", "Bayshore", "Cypress", "Manatee", "Tidewater",
          "Seagrape", "Mangrove", "Pelican", "Heron", "Osprey", "Sunfield", "Brightwater", "Keystone",
@@ -46,6 +47,18 @@ CITIES = [("Miami", "331"), ("Tampa", "336"), ("Orlando", "328"), ("Jacksonville
           ("Lakeland", "338"), ("Fort Myers", "339"), ("Pensacola", "325"), ("Melbourne", "329"),
           ("West Palm Beach", "334"), ("Ocala", "344"), ("Bradenton", "342"), ("Kissimmee", "347"),
           ("Daytona Beach", "321"), ("Port St. Lucie", "349"), ("Winter Park", "327"), ("Doral", "331")]
+PA_CITIES = [("Philadelphia", "191"), ("Pittsburgh", "152"), ("Allentown", "181"), ("Harrisburg", "171"),
+             ("Lancaster", "176"), ("Erie", "165"), ("Reading", "196"), ("Scranton", "185"),
+             ("King of Prussia", "194"), ("State College", "168"), ("Bethlehem", "180"), ("York", "174"),
+             ("Wilkes-Barre", "187"), ("West Chester", "193"), ("Media", "190"), ("Cranberry Township", "160")]
+PA_AREA = {"Philadelphia": "215", "Pittsburgh": "412", "Allentown": "610", "Harrisburg": "717", "Lancaster": "717",
+           "Erie": "814", "Reading": "610", "Scranton": "570", "King of Prussia": "610", "State College": "814",
+           "Bethlehem": "610", "York": "717", "Wilkes-Barre": "570", "West Chester": "484", "Media": "484",
+           "Cranberry Township": "724"}
+PA_WORDS = ["Keystone", "Allegheny", "Susquehanna", "Liberty Bell", "Brandywine", "Conestoga", "Lehigh Valley",
+            "Poconos", "Three Rivers", "Monongahela", "Schuylkill", "Laurel Ridge", "Penn Valley", "Delaware Valley",
+            "Juniata", "Nittany", "Blue Mountain", "Main Line", "Steel City", "Wyomissing", "Valley Forge",
+            "Chestnut Hill", "Lackawanna", "Ohiopyle", "Cumberland", "Bucks County", "Tuscarora", "Penn Square"]
 AREA = {"Miami": "305", "Doral": "305", "Tampa": "813", "Clearwater": "727", "St. Petersburg": "727",
         "Orlando": "407", "Winter Park": "407", "Kissimmee": "407", "Jacksonville": "904",
         "Fort Lauderdale": "954", "Sarasota": "941", "Bradenton": "941", "Naples": "239", "Fort Myers": "239",
@@ -94,7 +107,7 @@ def ein():
 
 
 def phone(city):
-    return f"{AREA.get(city, '305')}5550{R.randint(100, 199)}"
+    return f"{AREA.get(city) or PA_AREA.get(city, '305')}5550{R.randint(100, 199)}"
 
 
 def person():
@@ -110,14 +123,17 @@ def make_sponsors():
     weights = [i[3] for i in INDUSTRIES]
     while len(sponsors) < N_SPONSORS:
         ind = R.choices(INDUSTRIES, weights)[0]
-        name = R.choice(ind[1]).format(w=R.choice(WORDS), l=R.choice(LAST), l2=R.choice(LAST))
+        st = "PA" if R.random() < PA_SHARE else "FL"
+        name = R.choice(ind[1]).format(w=R.choice(PA_WORDS if st == "PA" else WORDS), l=R.choice(LAST), l2=R.choice(LAST))
+        if st == "PA":
+            name = name.replace("P.A.", "P.C.")
         if name.upper() in used:
             continue
         used.add(name.upper())
-        city, zp = R.choice(CITIES)
+        city, zp = R.choice(PA_CITIES if st == "PA" else CITIES)
         f, m, l = person()
         sponsors.append({
-            "ein": ein(), "name": name.upper() if R.random() < 0.55 else name, "ind": ind, "city": city,
+            "state": st, "ein": ein(), "name": name.upper() if R.random() < 0.55 else name, "ind": ind, "city": city,
             "zip": zp + f"{R.randint(1, 99):02d}", "addr": f"{R.randint(100, 9999)} {R.choice(STREETS)}".upper(),
             "phone": phone(city) if R.random() < 0.985 else "", "owner": (f, m, l),
             "founded": TODAY - timedelta(days=int(365 * R.choice([R.uniform(2, 8), R.uniform(8, 25), R.uniform(25, 45)]))),
@@ -269,7 +285,7 @@ def gen():
                                                     "cb": " CASH BALANCE PLAN", "db": " DEFINED BENEFIT PLAN", "403b": " 403(B) PLAN",
                                                     "esop": " EMPLOYEE STOCK OWNERSHIP PLAN"}[typ]),
                     pn=p["pn"], eff_date=eff.isoformat(), sponsor=s["name"], dba="",
-                    addr1=s["addr"], addr2="", city=s["city"].upper(), state="FL", zip=s["zip"],
+                    addr1=s["addr"], addr2="", city=s["city"].upper(), state=s["state"], zip=s["zip"],
                     ein=s["ein"], phone=s["phone"], naics=ind[0],
                     admin="" if admin_same else tpa.upper(), admin_ein="" if admin_same else "59" + str(abs(hash(tpa)) % 10**7).zfill(7),
                     admin_same="1" if admin_same else "",
@@ -348,7 +364,8 @@ def gen():
                 w = csv.DictWriter(fh, cols)
                 w.writeheader()
                 w.writerows(rs)
-    write_sunbiz(sponsors)
+    write_sunbiz([s for s in sponsors if s["state"] == "FL"])
+    write_pa_registry([s for s in sponsors if s["state"] == "PA"])
     write_susb()
     print(f"Demo raw files written to {RAW}")
 
@@ -403,6 +420,50 @@ def write_sunbiz(sponsors):
         fh.write("\n".join(lines) + "\n")
 
 
+PA_TYPES = {"llc": "Domestic Limited Liability Company", "corp": "Domestic Business Corporation",
+            "np": "Domestic Nonprofit Corporation", "pc": "Domestic Professional Corporation"}
+
+
+def write_pa_registry(sponsors):
+    """A generic registry CSV like a Pennsylvania Department of State export (columns vary by source)."""
+    head = ["Entity Name", "Entity Number", "Entity Type", "Status", "Formation Date", "EIN", "Address", "City",
+            "Zip", "Officer 1 Name", "Officer 1 Title", "Officer 2 Name", "Officer 2 Title", "Officer 3 Name", "Officer 3 Title"]
+    rows = []
+
+    def rec(name, kind, filed, fei, city, zp, addr, officers, status="Active"):
+        r = [name.upper(), str(R.randint(2000000, 7999999)), PA_TYPES[kind], status, filed.strftime("%m/%d/%Y"),
+             (fei[:2] + "-" + fei[2:]) if fei else "", addr, city.upper(), zp]
+        for title, (f, m, l) in officers[:3]:
+            r += [f"{l}, {f} {m}".upper(), title]
+        return r + [""] * (len(head) - len(r))
+
+    for s in sponsors:
+        if R.random() < 0.15:
+            continue
+        kind = "llc" if "LLC" in s["name"].upper() else ("np" if s["ind"][0] == "813110" else ("pc" if "P.C." in s["name"].upper() else "corp"))
+        titles = ["Managing Member", "Member"] if kind == "llc" else ["President", "Secretary", "Treasurer"]
+        offs = [(titles[0], s["owner"])] + [(t, person()) for t in titles[1:R.randint(1, len(titles))]]
+        rows.append(rec(s["name"], kind, s["founded"], s["ein"] if R.random() < 0.6 else "", s["city"], s["zip"], s["addr"].title(), offs))
+    used = set()
+    for _ in range(N_NOPLAN // 2):
+        ind = R.choice(INDUSTRIES)
+        name = R.choice(ind[1]).format(w=R.choice(PA_WORDS), l=R.choice(LAST), l2=R.choice(LAST)).replace("P.A.", "P.C.")
+        if name in used or ind[0] == "813110":
+            continue
+        used.add(name)
+        city, zp = R.choice(PA_CITIES)
+        kind = "llc" if "LLC" in name.upper() else "corp"
+        offs = [("Managing Member" if kind == "llc" else "President", person())] + [(R.choice(["Vice President", "Secretary", "Treasurer", "Member"]), person()) for _ in range(R.randint(0, 2))]
+        rows.append(rec(name, kind, TODAY - timedelta(days=int(365 * R.uniform(1, 30))), ein() if R.random() < 0.85 else "",
+                        city, zp + f"{R.randint(1, 99):02d}", f"{R.randint(100, 9999)} {R.choice(STREETS)}",
+                        offs, status="Active" if R.random() < 0.9 else "Inactive"))
+    os.makedirs(os.path.join(RAW, "registry", "PA"), exist_ok=True)
+    with open(os.path.join(RAW, "registry", "PA", "pa_entities_demo.csv"), "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(head)
+        w.writerows(rows)
+
+
 NAICS_DESC = {
     "621210": "Offices of dentists", "621111": "Offices of physicians (except mental health specialists)",
     "621320": "Offices of optometrists", "541110": "Offices of lawyers",
@@ -421,7 +482,9 @@ NAICS_DESC = {
 def write_susb():
     rows = []
     size_mult = {"2": 0.35, "3": 0.6, "4": 0.8, "6": 1.0, "7": 1.15, "9": 1.3}
-    for naics, _, rpe, *_ in INDUSTRIES:
+    for st, (fips, sname) in (("FL", C.STATE_INFO["FL"]), ("PA", C.STATE_INFO["PA"])):
+      for naics, _, rpe, *_ in INDUSTRIES:
+        rpe = rpe * (1.06 if st == "PA" else 1.0)
         total_firms, total_emp, total_rcpt = 0, 0, 0
         for code, mult in size_mult.items():
             lo, hi, _lab = C.SUSB_SIZES[code]
@@ -430,8 +493,8 @@ def write_susb():
             emp = int(firms * avg_emp)
             rc = emp * rpe * mult * R.uniform(0.9, 1.1)
             total_firms += firms; total_emp += emp; total_rcpt += rc
-            rows.append([C.SUSB_STATE_CODE, "Florida", naics, NAICS_DESC[naics], code, _lab, firms, emp, int(rc / 1000)])
-        rows.append([C.SUSB_STATE_CODE, "Florida", naics, NAICS_DESC[naics], "1", "Total", total_firms, total_emp, int(total_rcpt / 1000)])
+            rows.append([fips, sname, naics, NAICS_DESC[naics], code, _lab, firms, emp, int(rc / 1000)])
+        rows.append([fips, sname, naics, NAICS_DESC[naics], "1", "Total", total_firms, total_emp, int(total_rcpt / 1000)])
     os.makedirs(os.path.join(RAW, "susb"), exist_ok=True)
     with open(os.path.join(RAW, "susb", "susb_demo.csv"), "w", newline="") as fh:
         w = csv.writer(fh)

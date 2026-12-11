@@ -178,7 +178,7 @@ export function pickGroup(keys, done) {
 export function leadSnapshot(l) {
   return {
     key: leadKey(l.id), kind: "lead", id: l.id, name: l.name, sub: `${l.city || ""} · ${money(l.a.assets)} plan assets`,
-    phone: l.phone, contact: l.dm ? `${l.dm.name}${l.dm.src === "sunbiz" ? ", " + l.dm.title : ""}` : "", assets: l.a.assets, score: l.score,
+    phone: l.phone, contact: l.dm ? `${l.dm.name}${l.dm.src === "registry" ? ", " + l.dm.title : ""}` : "", assets: l.a.assets, score: l.score,
   };
 }
 export function noplanSnapshot(r) {

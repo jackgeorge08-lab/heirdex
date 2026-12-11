@@ -1,6 +1,7 @@
 // Filter groups, quick lists, exclusions and faceted counts.
 import { SIGNALS, PLAN_TYPES } from "./signals.js";
 import { S, leadKey } from "./store.js";
+import { stateName } from "./fmt.js";
 
 export const SECTORS = {
   "11": "Agriculture & forestry", "21": "Mining, oil & gas", "22": "Utilities", "23": "Construction",
@@ -17,6 +18,8 @@ export const sectorOf = (naics) => {
 const between = (v, lo, hi) => v != null && v >= lo && v <= hi;
 
 export const GROUPS = [
+  { id: "state", title: "State", dynamic: true,
+    test: (l, o) => l.state === o },
   { id: "ptype", title: "Plan type", opts: PLAN_TYPES.map((p) => ({ id: p.id, label: p.label, color: p.color })),
     test: (l, o) => (l.a.kinds || []).includes(o) },
   { id: "sig", title: "Opportunity signals", showN: 10,
@@ -33,16 +36,16 @@ export const GROUPS = [
     test(l, o) { const opt = this.opts.find((x) => x.id === o); const a = l.a.active || 0; return a >= opt.lo && a <= opt.hi; } },
   { id: "ind", title: "Industry", collapsed: true, dynamic: true, searchable: true, showN: 10,
     test: (l, o) => sectorOf(l.naics) === o },
-  { id: "city", title: "Location", collapsed: true, dynamic: true, searchable: true, showN: 10,
+  { id: "city", title: "City",  collapsed: true, dynamic: true, searchable: true, showN: 10,
     test: (l, o) => l.city === o },
   { id: "contact", title: "Contact", collapsed: true, opts: [
       { id: "phone", label: "Has phone number" }, { id: "dm", label: "Named decision-maker" },
-      { id: "sunbiz", label: "Officer found in Sunbiz" }, { id: "signed", label: "Decision-maker signed filing" }],
-    test: (l, o) => o === "phone" ? !!l.phone : o === "dm" ? !!l.dm : o === "sunbiz" ? l.dm?.src === "sunbiz" : !!(l.dm && (l.dm.src === "filing" || l.dm.signedFiling)) },
+      { id: "sunbiz", label: "Officer from state registry" }, { id: "signed", label: "Decision-maker signed filing" }],
+    test: (l, o) => o === "phone" ? !!l.phone : o === "dm" ? !!l.dm : o === "sunbiz" ? l.dm?.src === "registry" : !!(l.dm && (l.dm.src === "filing" || l.dm.signedFiling)) },
   { id: "age", title: "Company age", collapsed: true, opts: [
       { id: "a0", label: "Under 3 years", lo: 0, hi: 2 }, { id: "a1", label: "3–9 years", lo: 3, hi: 9 },
       { id: "a2", label: "10–24 years", lo: 10, hi: 24 }, { id: "a3", label: "25+ years", lo: 25, hi: 999 },
-      { id: "na", label: "Not in Sunbiz" }],
+      { id: "na", label: "Not found in registry" }],
     test(l, o) { if (o === "na") return !l.ent; const x = this.opts.find((q) => q.id === o); return between(l.ent?.years, x.lo, x.hi); } },
   { id: "rev", title: "Est. revenue", collapsed: true, opts: [
       { id: "r0", label: "Under $1M", lo: 0, hi: 1e6 }, { id: "r1", label: "$1M–$5M", lo: 1e6, hi: 5e6 },
@@ -141,6 +144,8 @@ function countInto(g, l, c) {
     for (const p of l.prov) c[p.n] = (c[p.n] || 0) + 1;
   } else if (g.id === "ind") {
     const s = sectorOf(l.naics); if (s) c[s] = (c[s] || 0) + 1;
+  } else if (g.id === "state") {
+    if (l.state) c[l.state] = (c[l.state] || 0) + 1;
   } else if (g.id === "city") {
     if (l.city) c[l.city] = (c[l.city] || 0) + 1;
   } else {
@@ -155,6 +160,7 @@ export function groupOptions(g, counts, F) {
   const sel = F.sel[g.id] || new Set();
   let opts;
   if (g.id === "ind") opts = Object.keys(SECTORS).map((k) => ({ id: k, label: SECTORS[k] }));
+  else if (g.id === "state") opts = Object.keys(c).map((k) => ({ id: k, label: stateName(k) }));
   else opts = Object.keys(c).filter((k) => k !== "__none").map((k) => ({ id: k, label: k }));
   for (const s of sel) if (!opts.some((o) => o.id === s)) opts.push({ id: s, label: g.id === "ind" ? SECTORS[s] : s });
   opts.sort((a, b) => (sel.has(b.id) - sel.has(a.id)) || (c[b.id] || 0) - (c[a.id] || 0) || a.label.localeCompare(b.label));

@@ -38,7 +38,7 @@ async function start() {
     return;
   }
   const m = DB.meta;
-  $("#brand-sub").textContent = `${(m.states || []).join(", ")} · Form 5500${m.sources?.sunbiz ? " × Sunbiz" : ""}`;
+  $("#brand-sub").textContent = `${(m.states || []).join(" + ")} · Form 5500${Object.keys(m.sources?.registry || {}).length ? " × registries" : ""}`;
   $("#side-foot").innerHTML = `<span class="dot ${m.demo ? "demo" : ""}"></span>${m.demo ? "<b>Demo data</b> — fictional companies<br>" : "Data current"} · filings to ${esc(fmtDate(m.filingsThrough))}`;
   $$(".navlink").forEach((n) => n.addEventListener("click", () => { location.hash = "#" + n.dataset.view; }));
   window.addEventListener("hashchange", route);

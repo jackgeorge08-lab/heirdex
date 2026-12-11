@@ -10,8 +10,8 @@ const DEFAULTS = () => ({
   hidden: {},     // lead id -> true
   profile: {
     name: "", title: "Retirement Plan Advisor", firm: "", phone: "", email: "", website: "",
-    address: "", color: "#1d4ed8", tagline: "Helping Florida businesses run better retirement plans.",
-    intro: "I work with business owners in Florida on their company retirement plans. I reviewed your plan's public Form 5500 filing and a few things stood out that may be worth a conversation.",
+    address: "", color: "#1d4ed8", tagline: "Helping businesses run better retirement plans.",
+    intro: "I work with business owners on their company retirement plans. I reviewed your plan's public Form 5500 filing and a few things stood out that may be worth a conversation.",
     cta: "I'd welcome 20 minutes to walk through these findings — no cost and no obligation.",
     disclosure: "This report is based solely on information the plan sponsor filed publicly with the U.S. Department of Labor (Form 5500) and on public business records. Figures are estimates for discussion and have not been audited or verified; they are not investment, tax or legal advice. Please request plan statements and fee disclosures for a complete review.",
   },

@@ -11,7 +11,47 @@ DOL's spelling here if a column moved (each DOL dataset zip ships a layout file)
 # ---------------------------------------------------------------------------
 # Scope
 # ---------------------------------------------------------------------------
-STATES = {"FL"}                 # sponsor states to keep (mailing or location address)
+STATES = {"FL", "PA"}           # sponsor states to keep (mailing or location address); override with --states
+
+# abbreviation -> (Census FIPS code, name)
+STATE_INFO = {
+    "AL": ("01", "Alabama"), "AK": ("02", "Alaska"), "AZ": ("04", "Arizona"), "AR": ("05", "Arkansas"),
+    "CA": ("06", "California"), "CO": ("08", "Colorado"), "CT": ("09", "Connecticut"), "DE": ("10", "Delaware"),
+    "DC": ("11", "District of Columbia"), "FL": ("12", "Florida"), "GA": ("13", "Georgia"), "HI": ("15", "Hawaii"),
+    "ID": ("16", "Idaho"), "IL": ("17", "Illinois"), "IN": ("18", "Indiana"), "IA": ("19", "Iowa"),
+    "KS": ("20", "Kansas"), "KY": ("21", "Kentucky"), "LA": ("22", "Louisiana"), "ME": ("23", "Maine"),
+    "MD": ("24", "Maryland"), "MA": ("25", "Massachusetts"), "MI": ("26", "Michigan"), "MN": ("27", "Minnesota"),
+    "MS": ("28", "Mississippi"), "MO": ("29", "Missouri"), "MT": ("30", "Montana"), "NE": ("31", "Nebraska"),
+    "NV": ("32", "Nevada"), "NH": ("33", "New Hampshire"), "NJ": ("34", "New Jersey"), "NM": ("35", "New Mexico"),
+    "NY": ("36", "New York"), "NC": ("37", "North Carolina"), "ND": ("38", "North Dakota"), "OH": ("39", "Ohio"),
+    "OK": ("40", "Oklahoma"), "OR": ("41", "Oregon"), "PA": ("42", "Pennsylvania"), "RI": ("44", "Rhode Island"),
+    "SC": ("45", "South Carolina"), "SD": ("46", "South Dakota"), "TN": ("47", "Tennessee"), "TX": ("48", "Texas"),
+    "UT": ("49", "Utah"), "VT": ("50", "Vermont"), "VA": ("51", "Virginia"), "WA": ("53", "Washington"),
+    "WV": ("54", "West Virginia"), "WI": ("55", "Wisconsin"), "WY": ("56", "Wyoming"),
+}
+
+# Where officer / entity data comes from, per state (shown in the app and on reports).
+REGISTRY_LABELS = {
+    "FL": "Florida Division of Corporations (Sunbiz)",
+    "PA": "Pennsylvania Department of State",
+}
+
+# Generic business-registry CSV (any state): raw/registry/<STATE>/*.csv
+# Use it for Pennsylvania (a Department of State data order, a list vendor, or any
+# export with these kinds of columns). Officer columns are found automatically:
+# any column whose name contains NAME plus OFFICER / PRINCIPAL / CONTACT / MEMBER /
+# MANAGER / OWNER / PRESIDENT, with an optional matching ...TITLE column.
+REGISTRY_COLS = {
+    "name": ["ENTITY NAME", "BUSINESS NAME", "COMPANY NAME", "CORPORATION NAME", "LEGAL NAME", "NAME"],
+    "ein": ["EIN", "FEIN", "FEI", "FEI NUMBER", "TAX ID", "FEDERAL EIN"],
+    "id": ["ENTITY NUMBER", "ENTITY ID", "FILE NUMBER", "DOCUMENT NUMBER", "BUSINESS ID", "ID"],
+    "status": ["STATUS", "ENTITY STATUS"],
+    "type": ["ENTITY TYPE", "BUSINESS TYPE", "TYPE"],
+    "filed": ["FORMATION DATE", "DATE FORMED", "FILING DATE", "INCORPORATION DATE", "REGISTRATION DATE", "FORMED"],
+    "addr": ["ADDRESS", "PRINCIPAL ADDRESS", "OFFICE ADDRESS", "ADDRESS 1", "STREET"],
+    "city": ["CITY", "PRINCIPAL CITY"],
+    "zip": ["ZIP", "ZIP CODE", "POSTAL CODE", "PRINCIPAL ZIP"],
+}
 PLAN_YEARS = [2023, 2024, 2025]  # DOL dataset years to read (raw/<year>/...)
 
 # DOL EFAST2 bulk datasets ("FOIA files"). {y} = dataset year.
@@ -309,7 +349,6 @@ SUSB_COLS = {
     "empl": ["EMPL_N", "EMPL", "EMPLOYMENT"],
     "rcpt": ["RCPT_N", "RCPT", "RECEIPTS ($1,000)", "RECEIPTS"],   # thousands of dollars
 }
-SUSB_STATE_CODE = "12"          # FIPS for Florida
 SUSB_RCPT_IN_THOUSANDS = True
 # ENTRSIZE code -> (min employees, max employees, label)
 SUSB_SIZES = {

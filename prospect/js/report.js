@@ -1,5 +1,5 @@
 // Prospect-facing one-page report (print / PDF / standalone HTML) and outreach copy.
-import { esc, money, pct, int, ordinal, fmtDate, bars } from "./fmt.js";
+import { esc, money, pct, int, ordinal, fmtDate, bars, stateName } from "./fmt.js";
 import { noticed, matchOfferings, typeLabel, START_PLAN_OFFERING } from "./signals.js";
 
 const REPORT_CSS = `
@@ -69,7 +69,7 @@ export function leadReportSection(lead, det, profile, offerings, opts = {}) {
   const lastY = yrs[yrs.length - 1] || {};
   const fy = lastY.lbl || a.retLbl || "";
   let body = header(profile, "Retirement plan snapshot");
-  body += `<h1>${esc(lead.name)}</h1><div class="prep">Prepared for ${dm ? `<b>${esc(dm)}</b>${lead.dm?.title && lead.dm.src === "sunbiz" ? ", " + esc(lead.dm.title) : ""} · ` : ""}${esc(lead.city || "")}${lead.state ? ", " + esc(lead.state) : ", FL"}</div>`;
+  body += `<h1>${esc(lead.name)}</h1><div class="prep">Prepared for ${dm ? `<b>${esc(dm)}</b>${lead.dm?.title && lead.dm.src === "registry" ? ", " + esc(lead.dm.title) : ""} · ` : ""}${esc(lead.city || "")}${lead.state ? ", " + esc(lead.state) : ""}</div>`;
   body += `<p class="intro">${esc(profile.intro || "")}</p>`;
   if (sec.glance) {
     const plansLine = (det.plans || []).map((p) => typeLabel(p.type)).join(" + ");
@@ -77,13 +77,13 @@ export function leadReportSection(lead, det, profile, offerings, opts = {}) {
       <div class="kpi"><span>Plan assets</span><b>${money(a.assets)}</b><small>${esc(plansLine)}</small></div>
       <div class="kpi"><span>Participants</span><b>${int(a.partic)}</b><small>${int(a.active)} active</small></div>
       <div class="kpi"><span>Annual contributions</span><b>${money(a.contrib)}</b><small>Employer ${money(a.er)} · Employees ${money(a.ee)}</small></div>
-      <div class="kpi"><span>Est. investment return</span><b>${a.ret != null ? pct(a.ret) : "n/a"}</b><small>${a.retPct != null ? `${ordinal(a.retPct)} percentile of Florida peers` : "peer comparison not available"}</small></div>
+      <div class="kpi"><span>Est. investment return</span><b>${a.ret != null ? pct(a.ret) : "n/a"}</b><small>${a.retPct != null ? `${ordinal(a.retPct)} percentile of ${esc(stateName(lead.state))} peers` : "peer comparison not available"}</small></div>
       <div class="kpi"><span>Expenses paid by plan</span><b>${a.feePct != null ? pct(a.feePct, 2) : "n/a"}</b><small>${money(a.fees)} in the latest year</small></div>
       <div class="kpi"><span>Plan since</span><b>${esc(a.since || "—")}</b><small>${int(a.n)} plan${a.n === 1 ? "" : "s"} on file</small></div></div>`;
   }
   if (sec.charts && (a.hist || []).length) {
     const feeRank = lastY.feeRank;
-    body += `<div class="charts"><div class="chartbox"><div class="t">Plan net assets at year end</div>${bars(a.hist.map(([y, v]) => ({ label: String(y), v })), { color: profile.color || "#1d4ed8", w: 300, h: 150 })}</div><div class="chartbox"><div class="t">How the plan compares (Florida peers)</div>
+    body += `<div class="charts"><div class="chartbox"><div class="t">Plan net assets at year end</div>${bars(a.hist.map(([y, v]) => ({ label: String(y), v })), { color: profile.color || "#1d4ed8", w: 300, h: 150 })}</div><div class="chartbox"><div class="t">How the plan compares (${esc(stateName(lead.state))} peers)</div>
       ${gauge(a.retPct, { leftLabel: "Lower return", rightLabel: "Higher return", caption: `Estimated return ranks in the <b>${a.retPct != null ? ordinal(a.retPct) : ""} percentile</b> of comparable plans.` })}
       ${feeRank != null ? gauge(100 - feeRank, { leftLabel: "Higher cost", rightLabel: "Lower cost", caption: `Plan-paid expenses are higher than <b>${Math.round(feeRank)}%</b> of plans its size.` }) : ""}
       ${a.retPct == null && feeRank == null ? `<p style="color:#6b7280;font-size:11.5px">Peer rankings need a calendar plan year and enough comparable plans; the figures at left come straight from the plan's filings.</p>` : ""}
@@ -97,22 +97,22 @@ export function leadReportSection(lead, det, profile, offerings, opts = {}) {
   }
   body += ctaBox(profile);
   const years = [...new Set(yrs.map((y) => y.lbl))].join(", ");
-  body += `<div class="foot">Sources: Form 5500 / 5500-SF filings${years ? ` (plan years ${esc(years)})` : ""} published by the U.S. Department of Labor; Florida Division of Corporations; U.S. Census Bureau. Estimated return = investment and other income ÷ (beginning assets + half of net contributions, distributions and expenses). Peer comparisons use Florida plans of the same type and size. ${esc(profile.disclosure || "")}${profile.address ? "<br>" + esc(profile.firm || profile.name) + " · " + esc(profile.address) : ""}</div>`;
+  body += `<div class="foot">Sources: Form 5500 / 5500-SF filings${years ? ` (plan years ${esc(years)})` : ""} published by the U.S. Department of Labor; ${esc(det.ent?.src || "state business registry")}; U.S. Census Bureau. Estimated return = investment and other income ÷ (beginning assets + half of net contributions, distributions and expenses). Peer comparisons use ${esc(stateName(lead.state))} plans of the same type and size. ${esc(profile.disclosure || "")}${profile.address ? "<br>" + esc(profile.firm || profile.name) + " · " + esc(profile.address) : ""}</div>`;
   return `<section class="page">${body}</section>`;
 }
 
 export function noplanReportSection(row, profile) {
   const off = (row.off || [])[0];
   let body = header(profile, "Retirement plan opportunity");
-  body += `<h1>${esc(row.name)}</h1><div class="prep">Prepared for ${off ? `<b>${esc(off.n)}</b>, ${esc(off.t)} · ` : ""}${esc(row.city || "")}, FL</div>`;
+  body += `<h1>${esc(row.name)}</h1><div class="prep">Prepared for ${off ? `<b>${esc(off.n)}</b>, ${esc(off.t)} · ` : ""}${esc(row.city || "")}, ${esc(row.state || "")}</div>`;
   body += `<p class="intro">${esc(profile.intro?.replace(/I reviewed your plan's public Form 5500 filing and a few things stood out that may be worth a conversation\.?/i, "Public records show your company has been operating for several years without a company retirement plan on file — here is why many owners at this stage add one.") || "")}</p>`;
   body += `<h2>About your business</h2><div class="facts">
     <div class="kpi"><span>In business since</span><b>${esc(row.filed?.slice(0, 4) || "—")}</b><small>${row.years != null ? int(row.years) + " years" : ""}</small></div>
-    <div class="kpi"><span>Entity</span><b>${esc(row.type || "—")}</b><small>Florida Division of Corporations</small></div>
+    <div class="kpi"><span>Entity</span><b>${esc(row.type || "—")}</b><small>${esc(row.src || "State business registry")}</small></div>
     <div class="kpi"><span>Retirement plan on file</span><b>None found</b><small>No Form 5500 filing located</small></div></div>`;
   body += `<h2>${esc(START_PLAN_OFFERING.title)}</h2><ul class="pts">${START_PLAN_OFFERING.points.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`;
   body += ctaBox(profile);
-  body += `<div class="foot">Sources: Florida Division of Corporations public records; U.S. Department of Labor Form 5500 filings (no filing located for this employer — some small plans, such as SEP and SIMPLE IRAs, do not file). ${esc(profile.disclosure || "")}</div>`;
+  body += `<div class="foot">Sources: ${esc(row.src || "State business registry")} public records; U.S. Department of Labor Form 5500 filings (no filing located for this employer — some small plans, such as SEP and SIMPLE IRAs, do not file). ${esc(profile.disclosure || "")}</div>`;
   return `<section class="page">${body}</section>`;
 }
 
@@ -148,7 +148,7 @@ ${sig || "[Your name]"}`;
 
   const top = items[0];
   const call = `OPENER
-"Hi ${fn}, this is ${profile.name || "[your name]"}${profile.firm ? ` with ${profile.firm}` : ""}. I work with business owners in Florida on their company retirement plans — do you have a minute?"
+"Hi ${fn}, this is ${profile.name || "[your name]"}${profile.firm ? ` with ${profile.firm}` : ""}. I work with business owners in ${stateName(lead.state)} on their company retirement plans — do you have a minute?"
 
 WHY I'M CALLING
 "I was reviewing public Form 5500 filings for plans in ${lead.city || "your area"}, and ${lead.name}'s plan stood out${top ? ` — ${top.title.toLowerCase()}` : ""}."
@@ -171,7 +171,7 @@ export function noplanOutreach(row, profile) {
   const subject = `Retirement plan for ${row.name.replace(/,? (INC\.?|LLC|P\.A\.|PLLC|Inc\.?)$/i, "")}`;
   const email = `Hi ${fn},
 
-I work with Florida business owners on company retirement plans. ${row.name} has been operating since ${row.filed?.slice(0, 4) || "several years ago"}, and I didn't find a retirement plan filing on record.
+I work with ${stateName(row.state)} business owners on company retirement plans. ${row.name} has been operating since ${row.filed?.slice(0, 4) || "several years ago"}, and I didn't find a retirement plan filing on record.
 
 Many owners at your stage add a plan to save on taxes and to compete for good employees — and small employers may qualify for SECURE 2.0 tax credits that offset start-up costs for the first years.
 
@@ -179,7 +179,7 @@ ${profile.cta}
 
 ${sig || "[Your name]"}`;
   const call = `OPENER
-"Hi ${fn}, this is ${profile.name || "[your name]"}${profile.firm ? ` with ${profile.firm}` : ""}. I help Florida business owners set up company retirement plans."
+"Hi ${fn}, this is ${profile.name || "[your name]"}${profile.firm ? ` with ${profile.firm}` : ""}. I help ${stateName(row.state)} business owners set up company retirement plans."
 
 WHY I'M CALLING
 "${row.name} has been in business since ${row.filed?.slice(0, 4) || "a while"} and I didn't see a retirement plan on file. Is that something you've looked at?"

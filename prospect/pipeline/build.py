@@ -4,12 +4,13 @@ Build the Prospect Finder lead file from public data.
 
 Inputs (see README.md for where each comes from):
   raw/<year>/F_5500_<year>_Latest.zip ...  DOL Form 5500 / 5500-SF + schedules
-  raw/sunbiz/cordata*.txt (or .zip)        Florida Sunbiz quarterly corporate file   (optional)
+  raw/sunbiz/cordata*.txt (or .zip)        Florida Sunbiz quarterly corporate file   (optional, FL)
+  raw/registry/<STATE>/*.csv               any state's business-registry export      (optional, e.g. PA)
   raw/susb/*.csv|*.txt                     Census SUSB state x NAICS x size table   (optional)
 
 Outputs:
   ../data/leads.json    one record per plan sponsor (EIN), with plans, years, signals
-  ../data/noplan.json   active Florida companies with no retirement-plan filing
+  ../data/noplan.json   active registered companies with no retirement-plan filing
 
 Standard library only. Usage:  python3 build.py [--raw DIR] [--out DIR] [--demo]
 """
@@ -140,7 +141,7 @@ def norm_name(s):
 
 
 _SMALL = {"of", "and", "the", "for", "in", "at", "on", "to", "a"}
-_UPPER = {"LLC", "PA", "P.A", "PLLC", "LLP", "LP", "PC", "MD", "DDS", "DMD", "CPA", "USA", "II", "III",
+_UPPER = {"LLC", "PA", "P.A", "P.C", "PLLC", "LLP", "LP", "PC", "MD", "DDS", "DMD", "CPA", "USA", "II", "III",
           "IV", "INC", "P.L", "DBA", "ESOP", "NA", "N.A", "FL", "HVAC", "IT", "TPA", "401K", "403B", "PL"}
 
 
@@ -374,6 +375,7 @@ def sunbiz_record(d, today):
         "addr": title_case(" ".join(x for x in (d["addr1"], d["addr2"]) if x)),
         "city": title_case(d["city"]), "state": d["state"], "zip": d["zip"][:5],
         "fei": ein9(d["fei"]), "off": [{"n": o["n"], "t": o["t"]} for o in officers],
+        "src": C.REGISTRY_LABELS["FL"],
     }
 
 
@@ -398,7 +400,7 @@ def read_sunbiz(raw, eins, names, today):
             if nn in names and (nn not in by_name or rec["status"] == "A"):
                 by_name[nn] = rec
             continue
-        if (d["status"] == "A" and d["filing_type"] in C.NOPLAN_TYPES and d["state"] in C.STATES
+        if ("FL" in C.STATES and d["status"] == "A" and d["filing_type"] in C.NOPLAN_TYPES and d["state"] == "FL"
                 and (d["fei"] or not C.NOPLAN_REQUIRE_FEI) and d["o1_name"]):
             filed = pdate(d["file_date"])
             if not filed or (today - filed).days < C.NOPLAN_MIN_YEARS * 365.25:
@@ -414,6 +416,82 @@ def read_sunbiz(raw, eins, names, today):
         print(f"  sunbiz: {n:,} records, {len(by_ein):,} EIN matches, {len(by_name):,} name matches")
     noplan = [sunbiz_record(parse_sunbiz(l.rstrip("\r\n")), today) for _, l in noplan_heap]
     return by_ein, by_name, noplan, seen_any
+
+
+_INACTIVE = ("INACT", "DISSOLV", "CANCEL", "WITHDR", "REVOK", "EXPIR", "MERGED", "TERMINAT", "ADMIN DISS", "DELINQ")
+_OFFICER_WORDS = ("OFFICER", "PRINCIPAL", "CONTACT", "MEMBER", "MANAGER", "OWNER", "PRESIDENT", "DIRECTOR", "PARTNER")
+
+
+def read_registry(raw, eins, names, today):
+    """Any state's registry export in raw/registry/<STATE>/. names = {(state, normname)}."""
+    by_ein, by_name, noplan, seen = {}, {}, [], set()
+    for d in sorted(glob.glob(os.path.join(raw, "registry", "*"))):
+        st = os.path.basename(d).upper()
+        if not os.path.isdir(d):
+            continue
+        if st not in C.STATES:
+            warn(f"registry/{st}: state not in STATES, skipped")
+            continue
+        heap, n, k = [], 0, 0
+        for path in sorted(glob.glob(os.path.join(d, "*"))):
+            if not path.lower().endswith((".csv", ".txt", ".zip")):
+                continue
+            header, rows = open_table(path)
+            g = getter(resolve(header, C.REGISTRY_COLS, f"registry/{st}/{os.path.basename(path)}"))
+            pos = {h: i for i, h in enumerate(header)}
+            pairs = []
+            for i, h in enumerate(header):
+                if "NAME" in h and any(w in h for w in _OFFICER_WORDS) and "AGENT" not in h:
+                    t = pos.get(h.replace("NAME", "TITLE"))
+                    pairs.append((i, t, h))
+            if not pairs:
+                warn(f"registry/{st}/{os.path.basename(path)}: no officer/contact name columns found")
+            seen.add(st)
+            for row in rows:
+                n += 1
+                name = g(row, "name")
+                if not name:
+                    continue
+                status = g(row, "status").upper()
+                active = not status or status in ("A", "ACT") or not status.startswith(_INACTIVE)
+                offs = []
+                for i, t, h in pairs:
+                    nm = row[i].strip() if i < len(row) else ""
+                    if not nm:
+                        continue
+                    title = (row[t].strip() if t is not None and t < len(row) else "") or \
+                        next((w.title() for w in _OFFICER_WORDS if w in h and w not in ("OFFICER", "CONTACT")), "Officer")
+                    offs.append({"n": person_name(nm), "t": title_case(title) if title.isupper() else title})
+                filed = pdate(g(row, "filed"))
+                rec = {
+                    "doc": g(row, "id"), "name": title_case(name), "status": "A" if active else "I",
+                    "type": re.sub(r"^Domestic\s+", "", title_case(g(row, "type"))) or "Registered entity",
+                    "filed": filed.isoformat() if filed else None,
+                    "years": (today.year - filed.year - ((today.month, today.day) < (filed.month, filed.day))) if filed else None,
+                    "addr": title_case(g(row, "addr")), "city": title_case(g(row, "city")), "state": st,
+                    "zip": g(row, "zip")[:5], "fei": ein9(g(row, "ein")), "off": offs,
+                    "src": C.REGISTRY_LABELS.get(st, f"{C.STATE_INFO.get(st, ('', st))[1]} business registry"),
+                }
+                if not rec["doc"]:
+                    rec["doc"] = f"{st}-{norm_name(name).replace(' ', '')[:20]}-{rec['zip']}"
+                nn = (st, norm_name(name))
+                if (rec["fei"] and rec["fei"] in eins) or nn in names:
+                    if rec["fei"] in eins and (rec["fei"] not in by_ein or active):
+                        by_ein[rec["fei"]] = rec
+                    if nn in names and (nn not in by_name or active):
+                        by_name[nn] = rec
+                    continue
+                if active and offs and (rec["fei"] or not C.NOPLAN_REQUIRE_FEI) and filed \
+                        and (today - filed).days >= C.NOPLAN_MIN_YEARS * 365.25:
+                    k += 1
+                    item = ((len(offs), -filed.toordinal()), k, rec)
+                    if len(heap) < C.NOPLAN_MAX:
+                        heapq.heappush(heap, item)
+                    elif item[0] > heap[0][0]:
+                        heapq.heapreplace(heap, item)
+        noplan += [r for _, _, r in heap]
+        print(f"  registry {st}: {n:,} records")
+    return by_ein, by_name, noplan, seen
 
 
 # ---------------------------------------------------------------------------
@@ -437,7 +515,9 @@ def _xlsx_rows(path):
 
 
 def read_susb(raw):
-    table = {}   # (naics, size) -> (firms, empl, rcpt$)
+    table = {}   # (state, naics, size) -> (firms, empl, rcpt$)
+    by_fips = {v[0]: k for k, v in C.STATE_INFO.items()}
+    by_name = {v[1].upper(): k for k, v in C.STATE_INFO.items()}
     desc = {}
     paths = sorted(glob.glob(os.path.join(raw, "susb", "*")))
     for path in paths:
@@ -452,8 +532,9 @@ def read_susb(raw):
             continue
         g = getter(resolve(header, C.SUSB_COLS, os.path.basename(path)))
         for row in rows:
-            st = g(row, "state").split(".")[0]
-            if st not in (C.SUSB_STATE_CODE, C.SUSB_STATE_CODE.lstrip("0"), "Florida"):
+            raw_st = g(row, "state").split(".")[0].strip()
+            st = by_fips.get(raw_st.zfill(2)) if raw_st.isdigit() else by_name.get(raw_st.upper(), raw_st.upper())
+            if st not in C.STATES:
                 continue
             code = g(row, "naics").replace("--", "").split(".")[0]
             m = re.match(r"\s*0*(\d+)", g(row, "size"))
@@ -463,11 +544,11 @@ def read_susb(raw):
                 continue
             if C.SUSB_RCPT_IN_THOUSANDS:
                 rcpt *= 1000
-            table[(code, size)] = (firms or 0, empl, rcpt)
+            table[(st, code, size)] = (firms or 0, empl, rcpt)
             if g(row, "naics_desc"):
                 desc[code] = g(row, "naics_desc")
     if table:
-        print(f"  susb: {len(table):,} Florida rows")
+        print(f"  susb: {len(table):,} rows for {', '.join(sorted({k[0] for k in table}))}")
     return table, desc
 
 
@@ -489,13 +570,13 @@ def size_code(emp):
     return "9"
 
 
-def revenue_estimate(susb, desc, naics, emp):
+def revenue_estimate(susb, desc, state, naics, emp):
     if not susb or not naics or not emp:
         return None
     sc = size_code(emp)
     for k in naics_keys(naics):
-        all_ = susb.get((k, "1"))
-        sz = susb.get((k, sc))
+        all_ = susb.get((state, k, "1"))
+        sz = susb.get((state, k, sc))
         if not all_:
             continue
         rpe_all = all_[2] / all_[1]
@@ -650,7 +731,7 @@ def build(raw, out_dir, demo=False, today=None):
                     sh = "adp"
             owner_only = typ in ("solo", "owner") or (ly["active"] is not None and ly["active"] <= 2)
             plans.append({
-                "pn": pn, "name": title_case(last["plan_name"]), "type": typ,
+                "_state": last["state"], "pn": pn, "name": title_case(last["plan_name"]), "type": typ,
                 "kind": "DB" if typ in ("db", "cb") else "DC", "form": last["form"],
                 "large": last["large"], "preapproved": C.PREAPPROVED_CODE in last["codes"],
                 "eff": last["eff"].isoformat() if last["eff"] else None,
@@ -685,19 +766,19 @@ def build(raw, out_dir, demo=False, today=None):
         for p in plans:
             for y in p["yrs"]:
                 if y["ret"] is not None and y["cal"]:
-                    ret_peers[(p["kind"], y["y"])].append(y["ret"])
+                    ret_peers[(p["_state"], p["kind"], y["y"])].append(y["ret"])
                 if y["feePct"] is not None and y["avg"]:
-                    fee_peers[(y["form"], p["kind"], size_bucket(y["avg"]), y["y"])].append(y["feePct"])
+                    fee_peers[(p["_state"], y["form"], p["kind"], size_bucket(y["avg"]), y["y"])].append(y["feePct"])
     for v in list(ret_peers.values()) + list(fee_peers.values()):
         v.sort()
     min_peers = 8 if demo else 30
     for plans in plans_by_ein.values():
         for p in plans:
             for y in p["yrs"]:
-                peers = ret_peers.get((p["kind"], y["y"]), [])
+                peers = ret_peers.get((p["_state"], p["kind"], y["y"]), [])
                 y["retPct"] = pctile_rank(peers, y["ret"]) if (y["ret"] is not None and y["cal"]
                                                                 and len(peers) >= min_peers) else None
-                fp = fee_peers.get((y["form"], p["kind"], size_bucket(y["avg"]), y["y"]), []) if y["avg"] else []
+                fp = fee_peers.get((p["_state"], y["form"], p["kind"], size_bucket(y["avg"]), y["y"]), []) if y["avg"] else []
                 if y["feePct"] is not None and len(fp) >= min_peers:
                     y["feeP90"] = round(quantile(fp, 0.9), 5)
                     y["feeRank"] = pctile_rank(fp, y["feePct"])
@@ -708,9 +789,16 @@ def build(raw, out_dir, demo=False, today=None):
                 y.pop("avg", None)
 
     # --- Sunbiz, SUSB -----------------------------------------------------
-    print("Reading Sunbiz ...")
-    names = {norm_name(plans[0]["_last"]["sponsor"]) for plans in plans_by_ein.values()}
+    print("Reading business registries ...")
+    names = {norm_name(plans[0]["_last"]["sponsor"]) for plans in plans_by_ein.values()
+             if plans[0]["_last"]["state"] == "FL"}
     sb_ein, sb_name, noplan, have_sb = read_sunbiz(raw, set(plans_by_ein), names, today)
+    st_names = {(plans[0]["_last"]["state"], norm_name(plans[0]["_last"]["sponsor"])) for plans in plans_by_ein.values()}
+    rg_ein, rg_name, rg_noplan, rg_states = read_registry(raw, set(plans_by_ein), st_names, today)
+    noplan += rg_noplan
+    registries = {st: C.REGISTRY_LABELS.get(st, st) for st in rg_states}
+    if have_sb:
+        registries["FL"] = C.REGISTRY_LABELS["FL"]
     print("Reading Census SUSB ...")
     susb, susb_desc = read_susb(raw)
 
@@ -718,21 +806,23 @@ def build(raw, out_dir, demo=False, today=None):
     leads = []
     for ein, plans in plans_by_ein.items():
         last = max((p["_last"] for p in plans), key=lambda f: (f["end"], f["received"] or date.min))
-        ent = sb_ein.get(ein) or sb_name.get(norm_name(last["sponsor"]))
+        nn = norm_name(last["sponsor"])
+        ent = (rg_ein.get(ein) or rg_name.get((last["state"], nn)) or sb_ein.get(ein)
+               or (sb_name.get(nn) if last["state"] == "FL" else None))
         signer = next((p["signer"] for p in plans if p["signer"]), "")
         if ent and ent["off"]:
-            dm = {"name": ent["off"][0]["n"], "title": ent["off"][0]["t"], "src": "sunbiz"}
+            dm = {"name": ent["off"][0]["n"], "title": ent["off"][0]["t"], "src": "registry"}
         elif signer:
             dm = {"name": signer, "title": "Signed the plan filing", "src": "filing"}
         else:
             dm = None
-        if dm and ent and signer and dm["src"] == "sunbiz":
+        if dm and ent and signer and dm["src"] == "registry":
             dm["signedFiling"] = norm_name(signer) == norm_name(dm["name"]) or \
                 signer.split(" ")[-1].upper() == dm["name"].split(" ")[-1].upper()
         active = max((p["active"] or 0) for p in plans)
         partic = max((p["partic"] or 0) for p in plans)
         naics = last["naics"]
-        rev = revenue_estimate(susb, susb_desc, naics, active) if active else None
+        rev = revenue_estimate(susb, susb_desc, last["state"], naics, active) if active else None
         ind = (susb_desc.get(naics) or (rev or {}).get("desc") or
                C.NAICS_SECTORS.get(naics[:2], "") if naics else "")
 
@@ -757,10 +847,10 @@ def build(raw, out_dir, demo=False, today=None):
             "id": ein, "name": title_case(last["sponsor"]), "dba": title_case(last["dba"]),
             "addr": title_case(last["addr"]), "city": title_case(last["city"]), "state": last["state"],
             "zip": last["zip"], "phone": phone_fmt(last["phone"]),
-            "ent": ({k: ent[k] for k in ("doc", "type", "filed", "years", "status")} if ent else None),
+            "ent": ({k: ent[k] for k in ("doc", "type", "filed", "years", "status", "src")} if ent else None),
             "dm": dm, "off": (ent["off"][1:] if ent else []), "signer": signer,
             "naics": naics, "ind": ind, "rev": rev,
-            "plans": [{k: v for k, v in p.items() if k != "_last"} for p in plans],
+            "plans": [{k: v for k, v in p.items() if not k.startswith("_")} for p in plans],
             "a": {
                 "assets": r0(assets), "hist": [[y, r0(v)] for y, v in hy], "partic": partic, "active": active,
                 "contrib": r0(contrib), "er": r0(er), "ee": r0(ee), "fees": r0(fees),
@@ -788,9 +878,10 @@ def build(raw, out_dir, demo=False, today=None):
     leads.sort(key=lambda l: -(l["a"]["assets"] or 0))
     received = [l["a"]["latest"] for l in leads if l["a"]["latest"]]
     meta = {
-        "generated": today.isoformat(), "states": sorted(C.STATES), "years": C.PLAN_YEARS,
+        "generated": today.isoformat(), "states": sorted({l["state"] for l in leads}), "years": C.PLAN_YEARS,
+        "stateNames": {st: C.STATE_INFO.get(st, ("", st))[1] for st in C.STATES},
         "filingsThrough": max(received) if received else None, "leads": len(leads),
-        "sources": {"dol": True, "sunbiz": have_sb, "susb": bool(susb)},
+        "sources": {"dol": True, "registry": registries, "susb": sorted({k[0] for k in susb})},
         "demo": demo, "warnings": WARNINGS[:50], "shards": SHARDS,
     }
     write_outputs(out_dir, meta, leads, noplan)
@@ -803,7 +894,7 @@ def build(raw, out_dir, demo=False, today=None):
 
 
 SHARDS = 64
-LIST_KEYS = ("id", "name", "dba", "city", "zip", "phone", "naics", "sig", "prov")
+LIST_KEYS = ("id", "name", "dba", "city", "state", "zip", "phone", "naics", "sig", "prov")
 DETAIL_KEYS = ("addr", "state", "off", "signer", "plans", "sigd")
 
 
@@ -961,5 +1052,8 @@ if __name__ == "__main__":
     ap.add_argument("--out", default=os.path.join(here, "..", "data", "live"))
     ap.add_argument("--demo", action="store_true", help="mark output as demo data")
     ap.add_argument("--today", help="override today's date (YYYY-MM-DD)")
+    ap.add_argument("--states", nargs="*", help="state abbreviations, e.g. --states PA (default: config.STATES)")
     a = ap.parse_args()
+    if a.states:
+        C.STATES = {s.upper() for s in a.states}
     build(a.raw, a.out, demo=a.demo, today=date.fromisoformat(a.today) if a.today else None)

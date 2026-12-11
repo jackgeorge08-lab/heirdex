@@ -1,10 +1,10 @@
 // Signal catalog: labels, colors, scoring weights, and the sentences shown
 // internally ("why call") and to prospects ("what we noticed").
-import { money, pct, ordinal, int, plural, fmtDate } from "./fmt.js";
+import { money, pct, ordinal, int, plural, fmtDate, stateName } from "./fmt.js";
 
 export const SIGNALS = [
   { id: "rollover", label: "Rollover opportunity", color: "#e11d74", w: 12, tip: "Plan terminating, or 20%+ of participants are former employees still holding balances" },
-  { id: "lagging", label: "Lagging returns", color: "#dc2626", w: 10, tip: "Estimated return in the bottom quarter of comparable calendar-year Florida plans" },
+  { id: "lagging", label: "Lagging returns", color: "#dc2626", w: 10, tip: "Estimated return in the bottom quarter of comparable calendar-year plans in the same state" },
   { id: "fees", label: "High plan fees", color: "#ea580c", w: 10, tip: "Expenses paid from plan assets in the top 10% of plans of the same size and filing type" },
   { id: "noadvisor", label: "No advisor listed", color: "#0891b2", w: 8, tip: "Large plan whose Schedule C lists paid providers but no investment advisor" },
   { id: "compliance", label: "Compliance flag", color: "#f59e0b", w: 6, tip: "Late deposits, no fidelity bond, late filing, party-in-interest, loan default, or a modified audit opinion" },
@@ -73,6 +73,7 @@ const COMPLIANCE_TEXT = {
 
 export function whyCall(lead, det) {
   const d = det?.sigd || {};
+  const where = stateName(lead.state);
   const hasDC = (det?.plans || []).some((p) => p.kind === "DC");
   const out = [];
   const push = (id, text) => out.push({ id, color: SIG[id]?.color || "#94a3b8", text });
@@ -87,9 +88,9 @@ export function whyCall(lead, det) {
         else if (!d.terminating) push(id, `${f.plan} is winding down — ${money(f.assets)} in balances will move.`);
         break;
       case "fees":
-        push(id, `Administrative and other expenses paid from plan assets (${money(f.fees)}, about ${pct(f.pct, 2)} of assets) are in the top 10% of comparable Florida plans of its size and filing type (peer threshold ${pct(f.p90, 2)}). Worth a documented service and fee benchmark; fund expense ratios are not included.`); break;
+        push(id, `Administrative and other expenses paid from plan assets (${money(f.fees)}, about ${pct(f.pct, 2)} of assets) are in the top 10% of comparable ${where} plans of its size and filing type (peer threshold ${pct(f.p90, 2)}). Worth a documented service and fee benchmark; fund expense ratios are not included.`); break;
       case "lagging":
-        push(id, `Estimated ${f.lbl} return of ${pct(f.ret)} ranks in the ${ordinal(f.pct)} percentile of Florida ${f.kind === "DB" ? "defined benefit" : "defined contribution"} plans with calendar plan years — fund lineup and investment policy review.`); break;
+        push(id, `Estimated ${f.lbl} return of ${pct(f.ret)} ranks in the ${ordinal(f.pct)} percentile of ${where} ${f.kind === "DB" ? "defined benefit" : "defined contribution"} plans with calendar plan years — fund lineup and investment policy review.`); break;
       case "noadvisor":
         push(id, `Schedule C lists ${plural(f.providers, "paid service provider")} but no investment advisor — the sponsor may be carrying investment decisions alone.`); break;
       case "compliance":
@@ -153,6 +154,7 @@ function complianceItems(det) {
 // ---------------------------------------------------------------------------
 export function noticed(lead, det) {
   const d = det?.sigd || {};
+  const where = stateName(lead.state);
   const out = [];
   const add = (id, title, text) => out.push({ id, title, text });
   const order = [...(lead.sig || [])].sort((a, b) => (SIG[b]?.w || 0) - (SIG[a]?.w || 0));
@@ -164,9 +166,9 @@ export function noticed(lead, det) {
       case "rollover":
         if (f.why === "separated") add(id, "Former employees still in the plan", `${int(f.sep)} of ${int(f.partic)} participants are former employees who still hold balances. Helping them consolidate can trim plan costs and your administrative work.`); break;
       case "fees":
-        add(id, "Plan expenses are on the high side", `In the latest plan year, ${money(f.fees)} in administrative expenses was paid from plan assets — about ${pct(f.pct, 2)} of assets. That is higher than roughly 90% of similar-size Florida plans filing the same form. A benchmark confirms whether you are getting full value for what participants pay.`); break;
+        add(id, "Plan expenses are on the high side", `In the latest plan year, ${money(f.fees)} in administrative expenses was paid from plan assets — about ${pct(f.pct, 2)} of assets. That is higher than roughly 90% of similar-size ${where} plans filing the same form. A benchmark confirms whether you are getting full value for what participants pay.`); break;
       case "lagging":
-        add(id, "Investment results trailed peers", `Based on the plan's reported figures, its estimated ${f.lbl} return was ${pct(f.ret)}, around the ${ordinal(f.pct)} percentile of comparable Florida plans. A review of the fund lineup and default option can help participants.`); break;
+        add(id, "Investment results trailed peers", `Based on the plan's reported figures, its estimated ${f.lbl} return was ${pct(f.ret)}, around the ${ordinal(f.pct)} percentile of comparable ${where} plans. A review of the fund lineup and default option can help participants.`); break;
       case "noadvisor":
         add(id, "No investment advisor on file", `The plan's filing doesn't list an investment advisor. Many sponsors add a fiduciary advisor (ERISA 3(21) or 3(38)) to share responsibility for selecting and monitoring investments.`); break;
       case "compliance": {

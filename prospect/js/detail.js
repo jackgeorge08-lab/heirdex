@@ -1,5 +1,5 @@
 // Lead detail drawer.
-import { esc, money, moneyFull, pct, int, ordinal, fmtDate, bars, telHref, plural } from "./fmt.js";
+import { esc, money, moneyFull, pct, int, ordinal, fmtDate, bars, telHref, plural, stateName } from "./fmt.js";
 import { openLayer, closeLayer, layerOf, toast, $, ICON } from "./ui.js";
 import { full, DB } from "./data.js";
 import { whyCall, typeLabel, PT, SIG } from "./signals.js";
@@ -76,13 +76,13 @@ function body(l, det) {
   const offs = (det.off || []);
   h += `<div class="two"><div class="card"><h4>Decision-maker</h4>
     ${dm ? `<div class="dm-name">${esc(dm.name)}</div><div class="soft">${esc(dm.title)}</div>
-      ${dm.src === "sunbiz" && dm.signedFiling ? `<div class="muted" style="margin-top:4px">Plan filing signed by ${esc(det.signer || dm.name)}</div>` : ""}
-      ${dm.src === "sunbiz" && !dm.signedFiling && det.signer ? `<div class="muted" style="margin-top:4px">Plan filing signed by ${esc(det.signer)}</div>` : ""}` : `<div class="muted">No named contact found</div>`}
+      ${dm.src === "registry" && dm.signedFiling ? `<div class="muted" style="margin-top:4px">Plan filing signed by ${esc(det.signer || dm.name)}</div>` : ""}
+      ${dm.src === "registry" && !dm.signedFiling && det.signer ? `<div class="muted" style="margin-top:4px">Plan filing signed by ${esc(det.signer)}</div>` : ""}` : `<div class="muted">No named contact found</div>`}
     <div style="margin-top:12px;display:grid;gap:6px">
       ${l.phone ? `<div>${ICON.phone} <a href="${telHref(l.phone)}">${esc(l.phone)}</a> <span class="muted">(from plan filing)</span></div>` : `<div class="muted">No phone on the filing</div>`}
-      <div class="soft">${esc(det.addr || "")}${det.addr ? ", " : ""}${esc(l.city || "")}, ${esc(det.state || "FL")} ${esc(l.zip || "")}</div></div>
+      <div class="soft">${esc(det.addr || "")}${det.addr ? ", " : ""}${esc(l.city || "")}, ${esc(det.state || l.state || "")} ${esc(l.zip || "")}</div></div>
     ${offs.length ? `<details style="margin-top:12px"><summary class="muted" style="cursor:pointer;color:var(--blue)">Other officers (${offs.length})</summary>${offs.map((o) => `<div style="margin-top:4px">${esc(o.n)} <span class="muted">· ${esc(o.t)}</span></div>`).join("")}</details>` : ""}
-    ${det.ent?.doc ? `<div class="note">Sunbiz document ${esc(det.ent.doc)} · filed ${fmtDate(det.ent.filed)} · ${det.ent.status === "A" ? "Active" : "Status " + esc(det.ent.status || "?")}</div>` : `<div class="note">Not matched to a Sunbiz record — contact is from the plan filing.</div>`}
+    ${det.ent?.doc ? `<div class="note">${esc(det.ent.src || "State registry")} · ID ${esc(det.ent.doc)} · formed ${fmtDate(det.ent.filed)} · ${det.ent.status === "A" ? "Active" : "Status " + esc(det.ent.status || "?")}</div>` : `<div class="note">Not matched to a state business-registry record — contact is from the plan filing.</div>`}
     </div>
     <div class="card"><h4>Why reach out</h4>${why.length ? `<ul class="why">${why.map((w) => `<li><span class="dot" style="background:${w.color}"></span>${esc(w.text)}</li>`).join("")}</ul>` : `<div class="muted">No signals — a general plan review conversation.</div>`}</div></div>`;
   // KPIs
@@ -92,7 +92,7 @@ function body(l, det) {
     ${kpi("Plan assets", money(a.assets), a.n > 1 ? `${a.n} plans combined` : typeLabel(a.type))}
     ${kpi("Active participants", int(a.active), `${int(a.partic)} total participants`)}
     ${kpi("Annual contributions", money(a.contrib), `Employer ${money(a.er)} · Employees ${money(a.ee)}`)}
-    ${kpi("Est. return " + (a.retLbl || ""), a.ret != null ? pct(a.ret) : "n/a", a.retPct != null ? `${ordinal(a.retPct)} percentile of FL peers` : a.ret != null ? "No calendar-year peer group" : "Not enough reported data", a.retPct != null && a.retPct <= 25 ? "bad" : "")}
+    ${kpi("Est. return " + (a.retLbl || ""), a.ret != null ? pct(a.ret) : "n/a", a.retPct != null ? `${ordinal(a.retPct)} percentile of ${esc(l.state)} peers` : a.ret != null ? "No calendar-year peer group" : "Not enough reported data", a.retPct != null && a.retPct <= 25 ? "bad" : "")}
     ${kpi("Plan-paid fees", a.feePct != null ? pct(a.feePct, 2) : "n/a", `${moneyFull(a.fees)} from plan assets`, feeWarn ? "warn" : "")}
     ${kpi("Plan since", a.since || "—", a.since ? `${new Date().getFullYear() - +a.since} years · latest year ended ${fmtDate(plans[0]?.end)}` : "")}
   </div>`;
@@ -102,10 +102,10 @@ function body(l, det) {
     <div><b class="mono">${esc(l.naics || "—")}</b> &nbsp;${esc(l.ind || "")}</div>
     ${rv ? `<div class="three" style="margin-top:10px">
       <div><div class="muted">Est. annual revenue</div><div style="font-size:17px;font-weight:650">${money(rv.lo)}–${money(rv.hi)}</div><div class="muted">${plural(rv.emp, "active participant")}</div></div>
-      <div><div class="muted">Florida receipts per employee</div><div style="font-size:15px;font-weight:600">${money(Math.min(rv.rpeSize, rv.rpeAll))}–${money(Math.max(rv.rpeSize, rv.rpeAll))}</div><div class="muted">Firms with ${esc(rv.sizeLabel)} ${moneyFull(rv.rpeSize)} · all sizes ${moneyFull(rv.rpeAll)}</div></div>
-      <div><div class="muted">Typical Florida peer</div><div style="font-size:15px;font-weight:600">${rv.peerRev ? money(rv.peerRev) + " revenue" : "—"}</div><div class="muted">${rv.peerFirms ? `Average of ${int(rv.peerFirms)} firms with ${esc(rv.sizeLabel)} · NAICS ${esc(rv.naics)}` : ""}</div></div></div>
-      <p class="note">Estimate = Form 5500 active participants × Florida receipts per employee for this industry, from the U.S. Census Bureau's Statistics of U.S. Businesses. The range spans firms of this size and the industry across all sizes. Receipts are total revenue, not profit; employees not in the plan are not counted.</p>`
-      : `<p class="note">${DB.meta?.sources?.susb ? "No Census receipts data for this industry code." : "Add the Census SUSB file to the data pipeline to estimate revenue."}</p>`}</div>`;
+      <div><div class="muted">${esc(stateName(l.state))} receipts per employee</div><div style="font-size:15px;font-weight:600">${money(Math.min(rv.rpeSize, rv.rpeAll))}–${money(Math.max(rv.rpeSize, rv.rpeAll))}</div><div class="muted">Firms with ${esc(rv.sizeLabel)} ${moneyFull(rv.rpeSize)} · all sizes ${moneyFull(rv.rpeAll)}</div></div>
+      <div><div class="muted">Typical ${esc(stateName(l.state))} peer</div><div style="font-size:15px;font-weight:600">${rv.peerRev ? money(rv.peerRev) + " revenue" : "—"}</div><div class="muted">${rv.peerFirms ? `Average of ${int(rv.peerFirms)} firms with ${esc(rv.sizeLabel)} · NAICS ${esc(rv.naics)}` : ""}</div></div></div>
+      <p class="note">Estimate = Form 5500 active participants × ${esc(stateName(l.state))} receipts per employee for this industry, from the U.S. Census Bureau's Statistics of U.S. Businesses. The range spans firms of this size and the industry across all sizes. Receipts are total revenue, not profit; employees not in the plan are not counted.</p>`
+      : `<p class="note">${(DB.meta?.sources?.susb || []).includes?.(l.state) ? "No Census receipts data for this industry code." : "Add the Census SUSB file for this state to the data pipeline to estimate revenue."}</p>`}</div>`;
   // providers
   const provs = plans.flatMap((p) => (p.prov || []).map((x) => ({ ...x, plan: p.name })));
   h += `<div class="card"><h4>Current providers</h4>`;
@@ -122,7 +122,7 @@ function body(l, det) {
   // plans
   h += `<h4 style="margin:18px 0 8px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)">Plans (${plans.length})</h4>`;
   for (const pl of plans) h += planCard(pl);
-  h += `<p class="note">Data: Form 5500 filings (U.S. DOL EFAST2)${DB.meta?.sources?.sunbiz ? ", Florida Sunbiz" : ""}${DB.meta?.sources?.susb ? ", Census SUSB" : ""}. Signals are conversation starters from reported figures — not audited findings.</p>`;
+  h += `<p class="note">Data: Form 5500 filings (U.S. DOL EFAST2)${det.ent?.src ? ", " + esc(det.ent.src) : ""}${l.rev ? ", Census SUSB" : ""}. Signals are conversation starters from reported figures — not audited findings.</p>`;
   return h;
 }
 
@@ -135,14 +135,14 @@ function perfCard(p, l) {
   const last = ys[ys.length - 1];
   let txt;
   if (!anyCal) txt = "Plan years are not calendar years, so peer and index comparisons are not shown. See the table below.";
-  else if (last.ret != null && last.retPct != null) txt = `${last.lbl}: an estimated ${pct(last.ret)} — ${ordinal(last.retPct)} percentile of Florida ${p.kind === "DB" ? "defined benefit" : "defined contribution"} plans with calendar plan years.`;
+  else if (last.ret != null && last.retPct != null) txt = `${last.lbl}: an estimated ${pct(last.ret)} — ${ordinal(last.retPct)} percentile of ${stateName(l.state)} ${p.kind === "DB" ? "defined benefit" : "defined contribution"} plans with calendar plan years.`;
   else txt = "Not enough reported data for a peer comparison in the latest year.";
   return `<div class="card"><div style="display:flex;justify-content:space-between"><h4>Investment performance &amp; growth</h4><span class="muted" style="font-size:12px">${esc(p.name)}</span></div>
     <div class="two" style="grid-template-columns:1fr 1fr;align-items:center"><div><b>Estimated annual return</b><p class="soft" style="margin:4px 0 0">${esc(txt)}</p></div>
     <div><b>Plan net assets at year end</b>${bars(ys.map((y) => ({ label: y.lbl.replace("FY ", ""), v: y.eoy })))}</div></div>
     <table class="yrs" style="margin-top:8px"><tr><th>Plan year</th><th>Start</th><th>Contrib.</th><th>Payouts</th><th>Plan fees</th><th>Inv. income</th><th>End</th><th>Est. return</th><th>Peer rank</th></tr>
     ${[...ys].reverse().map((y) => `<tr><td>${esc(y.lbl)}</td><td>${money(y.boy)}</td><td>${money(y.contrib)}</td><td>${money(y.pay)}</td><td>${money(y.fees)}${y.feePct != null ? ` <span class="${y.feeP90 != null && y.feePct >= y.feeP90 ? "warnc" : "muted"}">(${pct(y.feePct, 2)})</span>` : ""}</td><td>${money(y.inv)}</td><td>${money(y.eoy)}</td><td>${y.ret != null ? pct(y.ret) : "—"}</td><td>${y.retPct != null ? ordinal(y.retPct) : "—"}</td></tr>`).join("")}</table>
-    <p class="note">Estimated return = investment &amp; other income ÷ (start assets + half of net contributions, payouts and fees). Peer rank compares calendar-year plans of the same kind (DC vs DB) filed by Florida sponsors. These are conversation starters, not audited performance — request statements to confirm.</p></div>`;
+    <p class="note">Estimated return = investment &amp; other income ÷ (start assets + half of net contributions, payouts and fees). Peer rank compares calendar-year plans of the same kind (DC vs DB) filed by sponsors in the same state. These are conversation starters, not audited performance — request statements to confirm.</p></div>`;
 }
 
 function planCard(p) {

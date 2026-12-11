@@ -1,5 +1,5 @@
 // "No plan yet", "My pipeline", "Campaign groups", "Data & settings" views.
-import { esc, money, int, fmtDate, csvCell, download, telHref } from "./fmt.js";
+import { esc, money, int, fmtDate, csvCell, download, telHref, stateName } from "./fmt.js";
 import { $, $$, toast, ICON, fresh, openLayer, closeLayer, layerOf } from "./ui.js";
 import { DB, loadNoplan, rescore } from "./data.js";
 import { SIGNALS, DEFAULT_WEIGHTS, DEFAULT_OFFERINGS } from "./signals.js";
@@ -14,30 +14,32 @@ const nav = () => window.dispatchEvent(new Event("pf:nav"));
 // ===========================================================================
 // No plan yet
 // ===========================================================================
-const NP = { q: "", city: "", type: "", minYears: 3, page: 1, hidePipe: false };
+const NP = { q: "", state: "", city: "", type: "", minYears: 3, page: 1, hidePipe: false };
 let npSel = new Set();
 
 export async function renderNoplan(el) {
   el = fresh();
   el.innerHTML = `<div class="view"><div class="page muted">Loading…</div></div>`;
   const rows = await loadNoplan();
-  const cities = [...new Set(rows.map((r) => r.city).filter(Boolean))].sort();
+  const states = [...new Set(rows.map((r) => r.state).filter(Boolean))].sort();
+  const cities = [...new Set(rows.filter((r) => !NP.state || r.state === NP.state).map((r) => r.city).filter(Boolean))].sort();
   const types = [...new Set(rows.map((r) => r.type).filter(Boolean))].sort();
   el.innerHTML = `<div class="view"><div class="page">
-    <div class="ptop"><div><h1>No plan yet</h1><div class="sub">Active Florida companies (${DB.meta.demo ? "demo, fictional" : "Sunbiz"}) in business ${NP.minYears}+ years with an EIN on file and no retirement-plan filing — start-up plan prospects.</div></div>
+    <div class="ptop"><div><h1>No plan yet</h1><div class="sub">Active registered companies${states.length ? " in " + states.map(stateName).join(" and ") : ""}${DB.meta.demo ? " (demo, fictional)" : ""} in business ${NP.minYears}+ years with an EIN on file and no retirement-plan filing — start-up plan prospects.</div></div>
       <div class="act"><label class="search">${ICON.search}<input id="npq" placeholder="Search company, officer, city, ZIP" value="${esc(NP.q)}"></label>
       <button class="btn" id="npexport">${ICON.download} Export</button></div></div>
     <div class="stats" style="border-radius:8px;margin-top:14px">
+      ${states.length > 1 ? `<label>State <select id="npstate"><option value="">All states</option>${states.map((c) => `<option value="${c}" ${c === NP.state ? "selected" : ""}>${esc(stateName(c))}</option>`).join("")}</select></label>` : ""}
       <label>City <select id="npcity"><option value="">All cities</option>${cities.map((c) => `<option ${c === NP.city ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
       <label>Entity <select id="nptype"><option value="">All types</option>${types.map((c) => `<option ${c === NP.type ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
       <label>In business at least <select id="npyears">${[3, 5, 10, 20].map((y) => `<option value="${y}" ${y === NP.minYears ? "selected" : ""}>${y} years</option>`).join("")}</select></label>
       <label class="opt"><input type="checkbox" id="nphide" ${NP.hidePipe ? "checked" : ""}> Hide ones in my pipeline</label>
       <span class="sort" id="npcount"></span></div>
     <div id="npbulk" style="margin-top:8px"></div><div id="nptable" style="margin-top:8px"></div>
-    <p class="note">Some small employers offer SEP or SIMPLE IRAs, which don't file a Form 5500 — confirm on the first call. ${rows.length ? "" : "Add the Sunbiz corporate file to the data pipeline to fill this list."}</p></div></div>`;
+    <p class="note">Some small employers offer SEP or SIMPLE IRAs, which don't file a Form 5500 — confirm on the first call. ${rows.length ? "" : "Add a state business-registry file (Sunbiz for Florida, a registry CSV for Pennsylvania) to the data pipeline to fill this list."}</p></div></div>`;
   const filtered = () => {
     const terms = NP.q.toLowerCase().split(/\s+/).filter(Boolean);
-    return rows.filter((r) => (!NP.city || r.city === NP.city) && (!NP.type || r.type === NP.type) && (r.years ?? 99) >= NP.minYears
+    return rows.filter((r) => (!NP.state || r.state === NP.state) && (!NP.city || r.city === NP.city) && (!NP.type || r.type === NP.type) && (r.years ?? 99) >= NP.minYears
       && terms.every((t) => r._search.includes(t)) && !(NP.hidePipe && S().pipeline[npKey(r.doc)]))
       .sort((a, b) => (b.years || 0) - (a.years || 0));
   };
@@ -52,9 +54,9 @@ export async function renderNoplan(el) {
       ${shown.map((r) => {
         const o = (r.off || [])[0], inP = !!S().pipeline[npKey(r.doc)];
         return `<tr class="row" data-doc="${esc(r.doc)}"><td><input type="checkbox" data-sel ${npSel.has(r.doc) ? "checked" : ""}></td>
-          <td class="co"><b>${esc(r.name)}</b><div class="meta">Doc ${esc(r.doc)}</div></td>
+          <td class="co"><b>${esc(r.name)}</b><div class="meta">${esc(r.state || "")} registry ID ${esc(r.doc)}</div></td>
           <td class="dm">${o ? `${esc(o.n)}<div class="meta">${esc(o.t)}${r.off.length > 1 ? ` · +${r.off.length - 1} officer${r.off.length > 2 ? "s" : ""}` : ""}</div>` : "—"}</td>
-          <td>${esc(r.addr || "")}<div class="meta">${esc(r.city || "")}, FL ${esc(r.zip || "")}</div></td>
+          <td>${esc(r.addr || "")}<div class="meta">${esc(r.city || "")}, ${esc(r.state || "")} ${esc(r.zip || "")}</div></td>
           <td>${esc(r.type)}</td><td>${esc(r.filed?.slice(0, 4) || "—")}<div class="meta">${r.years != null ? r.years + " years" : ""}</div></td>
           <td style="white-space:nowrap"><button class="btn sm" data-a="report">${ICON.report} Report</button> <button class="star ${inP ? "on" : ""}" data-a="star">${inP ? "★" : "☆"}</button></td></tr>`;
       }).join("")}</tbody></table>${list.length > shown.length ? `<div class="pager"><button class="btn sm" id="npmore">Show more</button></div>` : ""}`
@@ -63,14 +65,15 @@ export async function renderNoplan(el) {
   draw();
   let t;
   $("#npq", el).addEventListener("input", (e) => { clearTimeout(t); t = setTimeout(() => { NP.q = e.target.value; NP.page = 1; draw(); }, 150); });
+  $("#npstate", el)?.addEventListener("change", (e) => { NP.state = e.target.value; NP.city = ""; renderNoplan(); });
   $("#npcity", el).addEventListener("change", (e) => { NP.city = e.target.value; NP.page = 1; draw(); });
   $("#nptype", el).addEventListener("change", (e) => { NP.type = e.target.value; NP.page = 1; draw(); });
   $("#npyears", el).addEventListener("change", (e) => { NP.minYears = +e.target.value; NP.page = 1; draw(); });
   $("#nphide", el).addEventListener("change", (e) => { NP.hidePipe = e.target.checked; draw(); });
   $("#npexport", el).addEventListener("click", () => {
     const list = npSel.size ? rows.filter((r) => npSel.has(r.doc)) : filtered();
-    const lines = [["Company", "Sunbiz doc", "Entity", "Filed", "Years", "Officer", "Title", "Other officers", "Address", "City", "ZIP"].join(",")];
-    for (const r of list) { const o = (r.off || [])[0]; lines.push([r.name, r.doc, r.type, r.filed, r.years, o?.n, o?.t, (r.off || []).slice(1).map((x) => `${x.n} (${x.t})`).join("; "), r.addr, r.city, r.zip].map(csvCell).join(",")); }
+    const lines = [["Company", "Registry ID", "Registry", "Entity", "Formed", "Years", "Officer", "Title", "Other officers", "Address", "City", "State", "ZIP"].join(",")];
+    for (const r of list) { const o = (r.off || [])[0]; lines.push([r.name, r.doc, r.src, r.type, r.filed, r.years, o?.n, o?.t, (r.off || []).slice(1).map((x) => `${x.n} (${x.t})`).join("; "), r.addr, r.city, r.state, r.zip].map(csvCell).join(",")); }
     download(`no-plan-yet-${new Date().toISOString().slice(0, 10)}.csv`, lines.join("\n")); toast(`Exported ${list.length}`);
   });
   el.addEventListener("click", (e) => {
@@ -227,7 +230,7 @@ function renderGroup(el, g) {
       if (leads.length) exportCSV(leads, `group-${g.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`);
       const np = members.filter((m) => m.kind === "noplan");
       if (np.length) {
-        const lines = [["Company", "Officer", "City", "Sunbiz doc"].join(",")].concat(np.map((m) => [m.name, m.contact, m.city, m.r.doc].map(csvCell).join(",")));
+        const lines = [["Company", "Officer", "City", "State", "Registry ID"].join(",")].concat(np.map((m) => [m.name, m.contact, m.city, m.r.state, m.r.doc].map(csvCell).join(",")));
         download(`group-${g.id}-no-plan.csv`, lines.join("\n"));
       }
       return;
@@ -257,13 +260,15 @@ export function renderSettings(el) {
       ${m.demo ? `<div class="banner"><b>You're looking at fictional demo data.</b> Every company, person and provider name is made up and phone numbers are in the reserved 555-01xx range. Build the real Florida dataset with the pipeline below.</div>` : ""}
       <dl class="kv" style="max-width:520px;margin:0"><dt>Plan sponsors</dt><dd>${int(m.leads)}</dd><dt>States</dt><dd>${esc((m.states || []).join(", "))}</dd>
       <dt>Form 5500 dataset years</dt><dd>${esc((m.years || []).join(", "))}</dd><dt>Filings received through</dt><dd>${fmtDate(m.filingsThrough)}</dd>
-      <dt>Built</dt><dd>${fmtDate(m.generated)}</dd><dt>Sunbiz officers joined</dt><dd>${m.sources?.sunbiz ? "Yes" : "No"}</dd><dt>Census revenue estimates</dt><dd>${m.sources?.susb ? "Yes" : "No"}</dd>
+      <dt>Built</dt><dd>${fmtDate(m.generated)}</dd><dt>Officer / entity data</dt><dd>${Object.entries(m.sources?.registry || {}).map(([s, v]) => `${esc(s)}: ${esc(v)}`).join("<br>") || "None — contacts come from plan filings"}</dd>
+      <dt>Census revenue estimates</dt><dd>${(m.sources?.susb || []).join(", ") || "No"}</dd>
       <dt>Loaded from</dt><dd><code>${esc(DB.base)}</code></dd></dl>
       <h4 style="margin-top:16px">Load the real data</h4>
       <pre class="code">cd prospect/pipeline
 python3 fetch_dol.py                 # downloads Form 5500, 5500-SF and schedules for ${esc((m.years || []).join(", "))}
-# add Sunbiz cordata*.txt to raw/sunbiz/ and the Census SUSB file to raw/susb/ (see README)
-python3 build.py                     # writes ../data/live/ — this app picks it up automatically
+# FL officers: Sunbiz cordata*.txt -> raw/sunbiz/    PA officers: registry CSV -> raw/registry/PA/
+# revenue: Census SUSB file -> raw/susb/              (see README)
+python3 build.py --states PA FL                         # writes ../data/live/ — this app picks it up automatically
 cd .. &amp;&amp; python3 -m http.server 8000   # then open http://localhost:8000</pre>
       ${(m.warnings || []).length && !m.demo ? `<details style="margin-top:8px"><summary>${m.warnings.length} column warning(s) from the last build</summary><ul>${m.warnings.map((w) => `<li class="mono" style="font-size:11px">${esc(w)}</li>`).join("")}</ul></details>` : ""}
     </div>

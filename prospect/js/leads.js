@@ -22,7 +22,7 @@ export function renderLeads(el, { preset } = {}) {
     <aside class="filters" id="fpanel"></aside>
     <div class="view"><div class="page">
       <div class="ptop"><div><h1>Find leads</h1>
-        <div class="sub">${int(DB.leads.length)} ${esc((m.states || []).join(", "))} retirement-plan sponsors · Form 5500 ${esc(String(m.years?.[0] || ""))}–${esc(String(m.years?.slice(-1)[0] || ""))} filings${m.sources?.sunbiz ? " joined to Sunbiz" : ""}${m.demo ? ` · <b style="color:#b45309">DEMO DATA (fictional)</b>` : ""}</div></div>
+        <div class="sub">${int(DB.leads.length)} ${esc((m.states || []).join(", "))} retirement-plan sponsors · Form 5500 ${esc(String(m.years?.[0] || ""))}–${esc(String(m.years?.slice(-1)[0] || ""))} filings${Object.keys(m.sources?.registry || {}).length ? " joined to state business registries" : ""}${m.demo ? ` · <b style="color:#b45309">DEMO DATA (fictional)</b>` : ""}</div></div>
         <div class="act"><button class="btn" id="ftoggle" title="Show/hide filters">${ICON.filter} Filters</button>
           <label class="search">${ICON.search}<input id="q" placeholder="Search company, person, city, ZIP, EIN, provider" value="${esc(F.q)}"></label>
           <button class="btn" id="export">${ICON.download} Export <span id="export-n"></span></button></div></div>
