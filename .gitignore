@@ -1,3 +1,9 @@
 # local desktop launcher artifacts — not part of the hosted app
 heirdex-launch.bat
 heirdex.ico
+
+# prospect finder: raw downloads and real-data builds stay local
+prospect/pipeline/raw/
+prospect/pipeline/demo_raw/
+prospect/pipeline/__pycache__/
+prospect/data/live/
